@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum JourneyMode {
+  DATE
+  DAILY
+}
+
+enum JourneyStatus {
+  PLANNED
+  ACTIVE
+}
+
+enum EmailStatus {
+  PENDING
+  SENDING
+  ACCEPTED
+  DELIVERED
+  FAILED
+  BOUNCED
+}
+
+model KhatamJourney {
+  id          String        @id @default(uuid()) @db.Uuid
+  khatamId    String        @unique
+  mode        JourneyMode
+  displayName String
+  isAnonymous Boolean
+  email       String
+  startDate   DateTime      @db.Date
+  targetDate  DateTime      @db.Date
+  totalVerses Int
+  versesPerDay Int
+  durationDays Int
+  versesRead  Int           @default(0)
+  status      JourneyStatus
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  receipt CreationReceipt?
+  outbox  EmailOutbox[]
+}
+
+model CreationReceipt {
+  id            String   @id @default(uuid()) @db.Uuid
+  keyDigest     String   @unique
+  payloadDigest String
+  sessionDigest String
+  journeyId     String   @unique @db.Uuid
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  journey KhatamJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@index([sessionDigest, createdAt])
+}
+
+model EmailOutbox {
+  id                String      @id @default(uuid()) @db.Uuid
+  journeyId         String      @db.Uuid
+  templateType      String      @default("KHATAM_ID")
+  status            EmailStatus @default(PENDING)
+  attemptCount      Int         @default(0)
+  nextAttemptAt     DateTime?   @default(now())
+  leaseUntil        DateTime?
+  lastAttemptAt     DateTime?
+  providerMessageId String?
+  lastErrorCode     String?
+  acceptedAt        DateTime?
+  deliveredAt       DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  journey KhatamJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@unique([journeyId, templateType])
+  @@index([status, nextAttemptAt])
+  @@index([providerMessageId])
+}
+
+model EmailEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  providerEventId String   @unique
+  type            String
+  providerMessageId String?
+  createdAt       DateTime @default(now())
+}
+
+model RateLimit {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+}
