@@ -13,7 +13,8 @@
     "test:e2e": "playwright test --trace off",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "vercel-build": "DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" prisma migrate deploy && prisma generate && next build"
   },
   "dependencies": {
     "@fontsource-variable/baloo-bhaijaan-2": "^5.3.0",

@@ -96,3 +96,36 @@ Schedule that every 1–5 minutes (Vercel Cron on a plan that allows it, GitHub 
 * **Email template** is a typed HTML/text builder (`src/emails/khatam-id.ts`) rather than React Email, to avoid an extra dependency; content follows PRD §9 exactly and escapes the display name.
 * Footer: only “Tentang Khatamku” (anchor) is active. Cerita Khatam, Dibalik Khatam, Kontak Kami and the X/Instagram/YouTube icons are non-interactive “segera hadir” placeholders — no URLs were supplied.
 * “Simpan ke Notes” uses the Web Share API when available, otherwise “Salin untuk disimpan” (plain-text summary without email).
+
+---
+
+## Panduan deploy ke Vercel (untuk pemula)
+
+Proyek sudah siap deploy: `vercel.json` (region Singapura + jadwal worker email) dan skrip `vercel-build` (menjalankan migrasi database otomatis lalu build).
+
+**Langkah 1 — Buat database (gratis).** Di Vercel: **Storage → Create Database → Neon (Postgres)**. Hubungkan ke proyek; Vercel mengisi `DATABASE_URL` otomatis.
+
+**Langkah 2 — Import proyek.** vercel.com → **Add New → Project** → pilih repo `khatamku` → branch deploy kamu. Framework terdeteksi otomatis (Next.js).
+
+**Langkah 3 — Isi Environment Variables** (Project → Settings → Environment Variables):
+
+| Nama | Isi |
+|---|---|
+| `SESSION_SECRET` | string acak panjang (`openssl rand -base64 32`) |
+| `CRON_SECRET` | string acak lain (`openssl rand -base64 24`) |
+| `EMAIL_PROVIDER` | `resend` |
+| `RESEND_API_KEY` | API key Resend (khusus *Sending access*) |
+| `EMAIL_FROM` | `Khatamku <noreply@domain-kamu>` (domain harus terverifikasi di Resend) |
+| `APP_URL` | alamat situs, mis. `https://khatamku.vercel.app` |
+
+`DATABASE_URL` sudah diisi oleh integrasi Neon. Jangan memakai nilai contoh dari chat atau dokumen; buat nilai baru.
+
+**Langkah 4 — Deploy.** Klik **Deploy**. Build otomatis membuat tabel di database.
+
+**Langkah 5 — Cek.** Buka situs, buat satu perjalanan dengan email kamu sendiri, lalu cek inbox/spam.
+
+**Catatan:**
+* Paket gratis (Hobby) Vercel hanya mengizinkan cron **1x sehari** — jadwal di `vercel.json` (`0 3 * * *`) disetel untuk itu. Pengiriman email tetap dicoba langsung saat submit; cron hanya jaring pengaman untuk email yang tertunda. Untuk retry tiap beberapa menit, pakai paket Pro atau scheduler eksternal (lihat bagian *Email worker*).
+* Domain pengirim: tambahkan di Resend → **Domains**, pasang record DNS yang diminta, tunggu *Verified*. Tanpa itu, email hanya bisa dikirim ke pemilik akun Resend.
+* Koneksi database memakai URL Neon; jika build gagal di langkah migrasi, tambahkan `DATABASE_URL_UNPOOLED` (URL *direct* dari Neon) — skrip build otomatis memakainya untuk migrasi.
+* Belum diuji di Vercel sungguhan (tidak ada akses dari lingkungan pengembangan); build dan migrasi sudah diuji lokal.
