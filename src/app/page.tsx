@@ -19,7 +19,7 @@ export default function Landing() {
           </LinkButton>
           <TrackerEntry />
         </section>
-        <Motif className="mt-6 h-[clamp(30rem,150vw,34rem)]" />
+        <Motif className="mt-6" />
       </main>
 
       <footer className="on-light bg-white text-text-dark">
