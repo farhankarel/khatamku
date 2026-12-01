@@ -4,41 +4,38 @@ import { InstagramIcon, XIcon, YoutubeIcon } from "@/components/brand/SocialIcon
 import { LinkButton } from "@/components/ui/Button";
 import { TrackerEntry } from "@/components/landing/TrackerEntry";
 
+/** Mobile-width column on every screen size (same as the setup/tracker screens). */
 export default function Landing() {
   return (
-    <>
+    <div className="mx-auto w-full max-w-[30rem]">
       <main id="main" className="bg-canvas">
-        <section className="mx-auto grid w-full max-w-6xl gap-8 px-4 pt-8 sm:px-8 lg:min-h-[min(46rem,100dvh)] lg:grid-cols-2 lg:items-center lg:gap-12 lg:pt-12">
-          <div className="flex flex-col items-center lg:items-start">
-            <Logo className="lg:self-start" />
-            <h1 className="mt-10 self-start text-[2rem] font-bold leading-tight sm:text-5xl lg:text-6xl">
-              Khatam Qur’an <span className="text-brand">adalah perjalanan,</span> bukan perlombaan
-            </h1>
-            <LinkButton href="/setup" className="mt-8 sm:max-w-sm">
-              Atur Target Khatam
-            </LinkButton>
-            <TrackerEntry />
-          </div>
-          <Motif className="-mx-4 h-[clamp(34rem,150vw,50rem)] sm:-mx-8 lg:mx-0 lg:h-[min(44rem,90dvh)] lg:self-stretch" />
+        <section className="flex flex-col items-center px-4 pt-8">
+          <Logo />
+          <h1 className="mt-10 self-start text-[2rem] font-bold leading-tight">
+            Khatam Qur’an <span className="text-brand">adalah perjalanan,</span> bukan perlombaan
+          </h1>
+          <LinkButton href="/setup" className="mt-8">
+            Atur Target Khatam
+          </LinkButton>
+          <TrackerEntry />
         </section>
+        <Motif className="mt-6 h-[clamp(30rem,150vw,34rem)]" />
       </main>
 
       <footer className="on-light bg-white text-text-dark">
-        <div className="relative mx-auto w-full max-w-6xl overflow-hidden px-6 py-10 sm:px-8">
+        <div className="relative overflow-hidden px-6 py-10">
           <div aria-hidden className="absolute -right-24 top-24 size-56 rounded-full bg-surface-light" />
-          <div className="relative grid gap-8 lg:grid-cols-[1.4fr_1fr_1fr]">
+          <div className="relative grid gap-8">
             <div>
               <div className="flex items-start justify-between gap-4">
-                <div className="brightness-100">
-                  <FooterLogo />
-                </div>
-                <ul className="flex items-center gap-4 text-text-dark lg:hidden" aria-label="Media sosial (segera hadir)">
+                <Logo width={96} />
+                <ul className="flex items-center gap-4 text-text-dark" aria-label="Media sosial (segera hadir)">
                   <SocialStub label="X"><XIcon /></SocialStub>
                   <SocialStub label="Instagram"><InstagramIcon /></SocialStub>
                   <SocialStub label="YouTube"><YoutubeIcon /></SocialStub>
                 </ul>
               </div>
-              <p id="tentang" className="mt-4 max-w-sm text-base leading-relaxed text-brand-action">
+              <p id="tentang" className="mt-4 text-base leading-relaxed text-brand-action">
                 Khatam Qur’an tracker yang membantu kamu merencanakan perjalanan khatam sesuai kemampuanmu.
               </p>
             </div>
@@ -55,25 +52,12 @@ export default function Landing() {
               </ul>
             </nav>
 
-            <div className="flex flex-col gap-6">
-              <ul className="hidden items-center gap-4 lg:flex" aria-label="Media sosial (segera hadir)">
-                <SocialStub label="X"><XIcon /></SocialStub>
-                <SocialStub label="Instagram"><InstagramIcon /></SocialStub>
-                <SocialStub label="YouTube"><YoutubeIcon /></SocialStub>
-              </ul>
-              <LinkButton href="/setup" className="sm:max-w-sm">
-                Atur Target Khatam
-              </LinkButton>
-            </div>
+            <LinkButton href="/setup">Atur Target Khatam</LinkButton>
           </div>
         </div>
       </footer>
-    </>
+    </div>
   );
-}
-
-function FooterLogo() {
-  return <Logo width={96} />;
 }
 
 function SocialStub({ label, children }: { label: string; children: React.ReactNode }) {

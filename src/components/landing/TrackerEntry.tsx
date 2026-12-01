@@ -119,7 +119,7 @@ export function TrackerEntry() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-8 w-full border-t border-white/20 pt-8 sm:max-w-sm" aria-labelledby="has-id-title">
+    <form onSubmit={submit} noValidate className="mt-8 w-full border-t border-white/20 pt-8" aria-labelledby="has-id-title">
       <h2 id="has-id-title" className="text-xl font-bold">
         Sudah punya Khatam ID?
       </h2>
