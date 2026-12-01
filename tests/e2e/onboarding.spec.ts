@@ -119,7 +119,7 @@ test("identity: default name, custom name, invalid email blocked, explainer show
   await expect(submit).toBeDisabled();
   await expect(page.getByLabel("Nama (Opsional)")).toHaveValue("Hamba Allah");
   await page.getByRole("button", { name: "Apa itu Khatam ID?" }).click();
-  await expect(page.locator("dialog[open]")).toContainText("KH-234-567");
+  await expect(page.locator("dialog[open]")).toContainText("KH-7QX4-M2PD-9TRB");
   await expect(page.locator("dialog[open]")).toContainText("Contoh");
   await page.getByRole("button", { name: "Mengerti" }).click();
   await page.getByRole("switch").click();
@@ -207,8 +207,9 @@ test("header: logo links home, X closes setup (draft kept), content clears the t
   await page.getByRole("link", { name: "Atur Target Khatam" }).first().click();
   await expect(page.getByRole("radio", { name: /Bacaan Harian/ })).toBeChecked(); // draft survived the round trip
   await page.getByRole("button", { name: /Lanjut Atur Target Bacaan/ }).click();
-  await expect(page.getByRole("link", { name: "Kembali" })).toBeVisible(); // back is in the header on step 2
-  const back = (await page.getByRole("link", { name: "Kembali" }).boundingBox())!;
+  const backLink = page.getByRole("link", { name: "Kembali", exact: true });
+  await expect(backLink).toBeVisible(); // back is in the header on step 2
+  const back = (await backLink.boundingBox())!;
   expect(back.y).toBeGreaterThanOrEqual(40);
   expect(back.width).toBeGreaterThanOrEqual(44);
   await page.getByRole("link", { name: "Khatamku, ke beranda" }).click();
