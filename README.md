@@ -66,9 +66,13 @@ Covered: PRD fixtures (365 d/18, same-day, leap day, 10/15/20/30/50, 6236), inva
 
 **Backward compatibility.** Migrations only add columns/tables/an enum value. Existing journeys keep their IDs, emails, outbox rows and receipts and get `baselineVersesRead=0`, `versesRead=0`, `version=0`. `POST /api/khatam` without `startPosition` still works (defaults to `BEGINNING`). Verified against a database that already contained v1 journeys (same rows/IDs afterwards).
 
-**Access model.** The six-digit Khatam ID is a public reference and **never** authorizes anything.
+**Access model (updated).** Khatam IDs are now **random 60-bit credentials**, `KH-XXXX-XXXX-XXXX` (12 Crockford-base32 characters straight from `crypto.randomBytes`, unbiased, unique-constrained, tested for uniformity/uniqueness). Because they cannot be guessed, **entering a new-format ID opens the tracker directly — no email/OTP step.** Brute force is blocked by a durable limit of 8 wrong IDs per IP per 15 minutes (valid IDs don’t consume it). Treat the ID like a secret: the success page, explainer and email tell users not to share it.
+
+**Legacy IDs.** Existing six-digit IDs (`KH-123-456`, ~20 bits) are never regenerated, but they are far too guessable to authorize anything alone, so they **still require ID + registered email + OTP**. New journeys never get a six-digit ID.
+
+**Other access rules** (unchanged):
 * Creating a journey issues a journey-scoped `HttpOnly` tracker session (cookie `kh_ts`, DB-stored digest only) — “Mulai Tracking” works even if the email never arrives.
-* New/expired device: ID + registered email → 6-digit OTP (HMAC-stored, 10 min, ≤5 attempts, single use, bound to the browser session, 60 s resend cooldown, durable rate limits). The response is identical whether or not the ID/email matched (decoy challenge, no mail sent); the OTP email is sent after the response so latency matches too.
+* Legacy-ID devices: ID + registered email → 6-digit OTP (HMAC-stored, 10 min, ≤5 attempts, single use, bound to the browser session, 60 s resend cooldown, durable rate limits). For legacy IDs the response is identical whether or not the ID/email matched (decoy challenge, no mail sent); the OTP email is sent after the response so latency matches too.
 * Landing autofill: the opt-in “Ingat di perangkat ini” stores **only the canonical ID** in `localStorage`; a valid server session can also prefill. Neither authenticates, and neither auto-submits. “Hapus histori perangkat” / “Keluar” revoke the session and clear the hint.
 
 **Logging.** `POST /api/tracker/logs` derives the journey from the session (never from the client), locks the journey row, recomputes everything server-side, and writes the log + new position + version in one transaction. Same key+payload → replay; changed payload → 409; stale `expectedVersion` → 409 with fresh state; same position → `NO_CHANGE`; earlier → 409; jumps > 300 ayat and pre-start entries need explicit confirmation flags. Completion happens exactly at An-Nas 6 (`completedAt` set once). Voice never writes: it only fills the editable fields.

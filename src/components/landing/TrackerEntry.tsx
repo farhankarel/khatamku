@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, IdCard, Loader2 } from "lucide-react";
-import { normalizeKhatamId } from "@/lib/khatam/id";
+import { ID_EXAMPLE, normalizeKhatamId } from "@/lib/khatam/id";
 
 const HINT_KEY = "khatamku:last-id"; // the ONLY thing kept in localStorage: an opt-in canonical ID (public reference)
 export const ACCESS_KEY = "khatamku:access"; // sessionStorage handoff to /tracker/access (never in the URL)
@@ -70,7 +70,7 @@ export function TrackerEntry() {
     setError("");
     const id = normalizeKhatamId(value);
     if (!id) {
-      setError("Format Khatam ID tidak valid. Contoh: KH-123-456.");
+      setError(`Format Khatam ID tidak valid. Contoh: ${ID_EXAMPLE}.`);
       return;
     }
     setValue(id);
@@ -80,7 +80,7 @@ export function TrackerEntry() {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ khatamId: id }),
+        body: JSON.stringify({ khatamId: id, remember }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -132,7 +132,7 @@ export function TrackerEntry() {
           id={ids.input}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="KH-000-000"
+          placeholder="KH-XXXX-XXXX-XXXX"
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}

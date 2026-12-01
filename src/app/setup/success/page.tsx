@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Calendar, Check, Clock, Copy, Info, BookOpen } from "lucide-react";
-import { Logo } from "@/components/brand/Logo";
+import { ScreenHeader } from "@/components/brand/ScreenHeader";
 import { SuccessBook } from "@/components/setup/Illustrations";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
@@ -147,11 +147,11 @@ export default function SuccessStep() {
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
 
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col overflow-hidden px-6 pb-8 pt-6">
-      <header className="flex justify-center">
-        <Logo width={88} />
-      </header>
-      <main id="main" className="mt-6 flex-1">
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col overflow-hidden px-6 pb-8">
+      <div className="-mx-6">
+        <ScreenHeader logoWidth={88} />
+      </div>
+      <main id="main" className="mt-2 flex-1">
         <SuccessBook className="pop float mx-auto h-24 w-28" />
         <h1 className="mt-2 text-center text-3xl font-bold">Alhamdulillah!</h1>
         <p className="mt-1 text-center text-lg font-bold text-brand">Tracker khatam berhasil dibuat</p>
@@ -166,7 +166,7 @@ export default function SuccessStep() {
             </p>
             <h2 id="id-card" className="sr-only">Khatam ID</h2>
             <div className="mt-2 flex items-center justify-center gap-2">
-              <p className="text-3xl font-bold tracking-wider text-brand-action" data-testid="khatam-id">
+              <p className="text-[clamp(1.1rem,6.2vw,1.75rem)] font-bold tracking-wide text-brand-action" data-testid="khatam-id">
                 {r.khatamId}
               </p>
               <button type="button" onClick={copyId} aria-label="Salin Khatam ID" className="grid size-11 place-items-center rounded-full hover:bg-white active:bg-brand/20">
@@ -175,7 +175,7 @@ export default function SuccessStep() {
             </div>
             <p className="mt-2 flex items-start justify-center gap-2 text-left text-sm text-text-muted">
               <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-              Simpan Khatam ID agar kamu bisa mengakses perjalanan khatam kamu kapan saja.
+              <span>Simpan Khatam ID agar kamu bisa mengakses perjalanan khatam kamu kapan saja. <strong>Jaga kerahasiaannya</strong>: siapa pun yang memilikinya bisa membuka tracker kamu.</span>
             </p>
             <button
               type="button"

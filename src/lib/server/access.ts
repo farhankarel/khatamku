@@ -1,11 +1,11 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { renderOtpEmail } from "@/emails/otp";
-import { normalizeKhatamId } from "@/lib/khatam/id";
+import { ID_EXAMPLE, isLegacyId, normalizeKhatamId } from "@/lib/khatam/id";
 import { db } from "./db";
 import { hmac, safeEqual, sha256 } from "./crypto";
 import { getEmailProvider } from "./email";
 import { ApiError } from "./journey";
-import { hit } from "./rate-limit";
+import { hit, peek } from "./rate-limit";
 
 export const OTP_TTL_MS = 10 * 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 5;
@@ -16,8 +16,12 @@ export const GENERIC_VERIFY_ERROR = "Kode tidak valid atau sudah kedaluwarsa. Pe
 
 const codeMac = (challengeId: string, sessionDigest: string, code: string) => hmac(`otp:${challengeId}:${sessionDigest}:${code}`);
 
+export const MAX_ID_MISSES = 8; // wrong-ID attempts per IP per 15 min
+
 export type AccessRequestResult =
   | { status: "AUTHORIZED" }
+  /** New-format ID matched: the caller must issue a tracker session for this journey. */
+  | { status: "GRANTED"; journeyId: string }
   | { status: "EMAIL_REQUIRED" }
   | { status: "CHALLENGE"; challengeId: string; resendAfterSeconds: number; expiresInSeconds: number; deliver?: () => Promise<void> };
 
@@ -36,8 +40,23 @@ export interface AccessRequestArgs {
  */
 export async function requestAccess(a: AccessRequestArgs): Promise<AccessRequestResult> {
   const id = normalizeKhatamId(a.khatamId);
-  if (!id) throw new ApiError(400, "BAD_ID", "Format Khatam ID tidak valid. Contoh: KH-123-456.");
+  if (!id) throw new ApiError(400, "BAD_ID", `Format Khatam ID tidak valid. Contoh: ${ID_EXAMPLE}.`);
   if (a.authorizedKhatamId && a.authorizedKhatamId === id) return { status: "AUTHORIZED" };
+
+  // New-format IDs are 60-bit random values: possession is the credential, no email step.
+  // Legacy 6-digit IDs are guessable, so they keep requiring a verified mailbox.
+  if (!isLegacyId(id)) {
+    const missKey = `idlogin:miss:${a.ipDigest}`;
+    if ((await peek(missKey, WINDOW)) >= MAX_ID_MISSES) {
+      throw new ApiError(429, "RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi beberapa saat lagi.", { retryAfterSeconds: 900 });
+    }
+    const found = await db.khatamJourney.findUnique({ where: { khatamId: id }, select: { id: true } });
+    if (!found) {
+      await hit(missKey, WINDOW); // only wrong IDs consume the budget
+      throw new ApiError(404, "NOT_FOUND", "Khatam ID tidak ditemukan. Periksa kembali penulisannya.");
+    }
+    return { status: "GRANTED", journeyId: found.id };
+  }
 
   const email = (a.email ?? "").trim().toLowerCase();
   if (!email) return { status: "EMAIL_REQUIRED" };

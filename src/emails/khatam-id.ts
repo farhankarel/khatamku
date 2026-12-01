@@ -41,7 +41,7 @@ Estimasi selesai: ${d.plan.durationDays} hari
 Bacaan awal: ${d.baselineLabel ?? "Mulai dari awal"}
 Sisa bacaan saat rencana dibuat: ${(d.initialRemaining ?? 6236).toLocaleString("id-ID")} ayat
 
-Simpan email dan Khatam ID ini. Buka ${d.homeUrl ?? "situs Khatamku"} dan masukkan Khatam ID untuk melanjutkan tracking. Perangkat baru memerlukan verifikasi email.
+Simpan Khatam ID ini. Buka ${d.homeUrl ?? "situs Khatamku"} dan masukkan Khatam ID untuk melanjutkan tracking. Jaga kerahasiaannya: siapa pun yang memiliki Khatam ID ini bisa membuka tracker kamu.
 
 Konsistensi lebih penting daripada banyak di awal.
 Sedikit demi sedikit, insyaAllah sampai khatam.
@@ -63,13 +63,13 @@ Jika kamu tidak membuat rencana ini, kamu dapat mengabaikan email ini.
 <p style="margin:0 0 8px;font-size:16px">Assalamu’alaikum, ${escapeHtml(d.displayName)}.</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">Alhamdulillah! Perjalanan khatam kamu sudah berhasil dibuat.</h1>
 <p style="margin:0 0 6px;font-size:14px;color:#4b5a4f">Khatam ID kamu</p>
-<p style="margin:0 0 24px;padding:14px;background:#EDF6EF;border-radius:12px;text-align:center;font-size:28px;font-weight:700;letter-spacing:2px;color:#28743A">${escapeHtml(d.khatamId)}</p>
+<p style="margin:0 0 24px;padding:14px;background:#EDF6EF;border-radius:12px;text-align:center;font-size:22px;font-weight:700;letter-spacing:1px;word-break:break-all;color:#28743A">${escapeHtml(d.khatamId)}</p>
 <h2 style="margin:0 0 8px;font-size:16px">Rencana Khatam</h2>
 <table role="presentation" width="100%" style="border-collapse:collapse;margin-bottom:20px">
 ${row("Tanggal mulai", start)}${row("Target khatam", target)}${row("Target harian", `${d.plan.versesPerDay} ayat/hari`)}${row("Estimasi selesai", `${d.plan.durationDays} hari`)}
 </table>
 <p style="margin:0 0 6px;font-size:14px;line-height:1.5"><strong>Bacaan awal:</strong> ${escapeHtml(d.baselineLabel ?? "Mulai dari awal")}<br><strong>Sisa bacaan saat rencana dibuat:</strong> ${(d.initialRemaining ?? 6236).toLocaleString("id-ID")} ayat</p>
-<p style="margin:0 0 16px;font-size:14px;line-height:1.5">Simpan email dan Khatam ID ini. Buka ${d.homeUrl ? `<a href="${escapeHtml(d.homeUrl)}" style="color:#28743A">${escapeHtml(d.homeUrl)}</a>` : "situs Khatamku"} dan masukkan Khatam ID untuk melanjutkan tracking. Perangkat baru memerlukan verifikasi email.</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.5">Simpan Khatam ID ini. Buka ${d.homeUrl ? `<a href="${escapeHtml(d.homeUrl)}" style="color:#28743A">${escapeHtml(d.homeUrl)}</a>` : "situs Khatamku"} dan masukkan Khatam ID untuk melanjutkan tracking. <strong>Jaga kerahasiaannya:</strong> siapa pun yang memiliki Khatam ID ini bisa membuka tracker kamu.</p>
 <p style="margin:0;font-size:14px;line-height:1.5;color:#28743A"><strong>Konsistensi lebih penting daripada banyak di awal.</strong><br>Sedikit demi sedikit, insyaAllah sampai khatam.</p>
 </div>
 <p style="margin:16px 0 0;text-align:center;font-size:13px;color:#4b5a4f"><strong>Khatamku</strong><br>Khatam Qur’an adalah perjalanan, bukan perlombaan.</p>

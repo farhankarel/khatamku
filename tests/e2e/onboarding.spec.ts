@@ -67,7 +67,7 @@ test("date flow: calculation, persistence, success page, reload, other browser c
   await page.getByRole("button", { name: "Lanjutkan" }).click();
   await page.waitForURL("**/setup/success");
   const id = (await page.getByTestId("khatam-id").innerText()).trim();
-  expect(id).toMatch(/^KH-[0-9]{3}-[0-9]{3}$/);
+  expect(id).toMatch(/^KH-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByText("Hamba Allah").first()).toBeVisible();
   await expect(page.getByText(/email TIDAK dikirim sungguhan/)).toBeVisible(); // dev adapter is honest
@@ -194,3 +194,23 @@ for (const width of [320, 360, 390, 430, 768, 1440]) {
     expect(over, "identity overflow").toBeLessThanOrEqual(0);
   });
 }
+
+test("header: logo links home, X closes setup (draft kept), content clears the top edge", async ({ page }) => {
+  await page.goto("/setup");
+  const logo = page.getByRole("link", { name: "Khatamku, ke beranda" });
+  const box = (await logo.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(40); // pushed down, not touching the status bar area
+  expect(box.height).toBeGreaterThanOrEqual(44 - 8);
+  await page.getByText("Bacaan Harian").click();
+  await page.getByRole("link", { name: /Tutup dan kembali ke beranda/ }).click();
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await page.getByRole("link", { name: "Atur Target Khatam" }).first().click();
+  await expect(page.getByRole("radio", { name: /Bacaan Harian/ })).toBeChecked(); // draft survived the round trip
+  await page.getByRole("button", { name: /Lanjut Atur Target Bacaan/ }).click();
+  await expect(page.getByRole("link", { name: "Kembali" })).toBeVisible(); // back is in the header on step 2
+  const back = (await page.getByRole("link", { name: "Kembali" }).boundingBox())!;
+  expect(back.y).toBeGreaterThanOrEqual(40);
+  expect(back.width).toBeGreaterThanOrEqual(44);
+  await page.getByRole("link", { name: "Khatamku, ke beranda" }).click();
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+});

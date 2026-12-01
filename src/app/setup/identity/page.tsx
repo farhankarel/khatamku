@@ -101,7 +101,7 @@ export default function IdentityStep() {
         action={
           <div>
             <p className="mb-3 text-center text-xs text-text-soft">
-              Email hanya dipakai untuk Khatam ID dan kode verifikasi, tanpa promosi. Nama tampilan boleh Hamba Allah, tetapi email tetap kami simpan agar kamu bisa kembali ke perjalananmu.
+              Email hanya dipakai untuk mengirim Khatam ID, tanpa promosi. Nama tampilan boleh Hamba Allah, tetapi email tetap kami simpan.
             </p>
             <Button type="submit" loading={pending} disabled={!canSubmit && !pending} aria-disabled={!canSubmit}>
               {pending ? "Menyiapkan perjalanan khatam kamu…" : "Lanjutkan"}
@@ -163,7 +163,7 @@ export default function IdentityStep() {
           </label>
           <div className="mt-1 flex items-center gap-2">
             <p id={ids.emailHelp} className="text-text-soft">
-              Khatam ID dikirim ke email ini. Kamu juga memakainya untuk verifikasi saat masuk tracker dari perangkat baru.
+              Khatam ID dikirim ke email ini, jadi kamu bisa menyimpannya dan kembali ke tracker kapan saja.
             </p>
             <button
               type="button"
@@ -210,10 +210,10 @@ export default function IdentityStep() {
         </p>
 
         <Sheet open={explainer} onClose={() => setExplainer(false)} title="Khatam ID" titleId={ids.explainer}>
-          <p className="text-text-muted">Khatam ID adalah nomor referensi untuk perjalanan khatam kamu. Khatam ID asli dibuat setelah kamu menekan “Lanjutkan”.</p>
+          <p className="text-text-muted">Khatam ID adalah kode acak milik perjalanan khatam kamu, dipakai untuk membuka tracker. Khatam ID asli dibuat setelah kamu menekan “Lanjutkan”. Jaga kerahasiaannya: siapa pun yang memilikinya bisa membuka tracker kamu.</p>
           <div className="my-4 rounded-2xl bg-surface-light p-4 text-center">
             <p className="text-xs font-bold uppercase tracking-wide text-brand-action">Contoh</p>
-            <p className="text-3xl font-bold tracking-wider text-brand-action">KH-234-567</p>
+            <p className="text-[clamp(1.2rem,6vw,1.6rem)] font-bold tracking-wide text-brand-action">KH-7QX4-M2PD-9TRB</p>
           </div>
           {plan && (
             <dl className="mb-4 grid grid-cols-3 gap-2 text-center text-sm">
