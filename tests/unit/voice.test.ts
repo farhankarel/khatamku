@@ -47,3 +47,24 @@ describe("parseIndonesianNumber", () => {
     expect(parseIndonesianNumber(["dua", "kucing"])).toBeNull();
   });
 });
+
+describe("parseCommand (real-world speech output)", () => {
+  it("surah given as a number", () => {
+    expect(parseCommand("surat 2 ayat 255")).toEqual(ok(2, 255));
+    expect(parseCommand("surah dua ayat dua ratus lima puluh lima")).toEqual(ok(2, 255));
+    expect(parseCommand("surat 114 ayat 6")).toEqual(ok(114, 6));
+    expect(parseCommand("surat 200 ayat 6")).toEqual({ status: "UNCLEAR" });
+    expect(parseCommand("surat 1 ayat 99")).toMatchObject({ status: "INVALID_VERSE", max: 7 });
+  });
+  it("tolerates misspelt names from the speech engine", () => {
+    expect(parseCommand("surat al bakoroh ayat 120")).toEqual(ok(2, 120));
+    expect(parseCommand("alfatiha 5")).toEqual(ok(1, 5));
+    expect(parseCommand("surat yasiin ayat 10")).toEqual(ok(36, 10));
+    expect(parseCommand("al kahfi ayat 10")).toEqual(ok(18, 10));
+    expect(parseCommand("al ikhlas ayat 3")).toEqual(ok(112, 3));
+  });
+  it("does not fuzzy-match random words", () => {
+    expect(parseCommand("selamat pagi semuanya")).toEqual({ status: "UNCLEAR" });
+    expect(parseCommand("tolong catat bacaan saya 5")).toMatchObject({ status: expect.stringMatching(/UNCLEAR|INCOMPLETE/) });
+  });
+});

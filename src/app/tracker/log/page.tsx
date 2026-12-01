@@ -121,6 +121,7 @@ function LogForm({ progress, notice, onConflict }: { progress: ProgressDTO; noti
     }
     setHeard("");
     cancelRef.current = startListening({
+      onInterim: (t) => setHeard(t),
       onState: (st) => {
         setVoice(st);
         const m = VOICE_TEXT[st];

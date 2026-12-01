@@ -56,6 +56,50 @@ export function parseIndonesianNumber(tokens: string[]): number | null {
   return total;
 }
 
+function editDistance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 3) return 99;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+const NUMBER_WORDS = new Set([...Object.keys(UNITS), "belas", "puluh", "ratus", "seratus", "sepuluh", "sebelas"]);
+
+/** Closest surah alias for a window of up to 3 tokens, tolerant of 1–2 letter transcription errors. */
+function fuzzyAlias(tokens: string[]): { start: number; len: number; nums: number[]; alias: string } | "AMBIGUOUS" | null {
+  let bestD = 99;
+  let found: { start: number; len: number; nums: number[]; alias: string }[] = [];
+  for (let n = 1; n <= 3; n++) {
+    for (let s = 0; s + n <= tokens.length; s++) {
+      const win = tokens.slice(s, s + n);
+      if (win.some((t) => FILLER.has(t) || NUMBER_WORDS.has(t) || /^\d+$/.test(t))) continue;
+      const joined = win.join("");
+      if (joined.length < 4) continue;
+      const limit = joined.length >= 9 ? 3 : joined.length >= 6 ? 2 : 1;
+      for (const a of ALIASES) {
+        const target = a.tokens.join("");
+        if (target.length < 4) continue;
+        const d = editDistance(joined, target);
+        if (d > limit) continue;
+        if (d < bestD) {
+          bestD = d;
+          found = [{ start: s, len: n, nums: a.surahNumbers, alias: a.alias }];
+        } else if (d === bestD) found.push({ start: s, len: n, nums: a.surahNumbers, alias: a.alias });
+      }
+    }
+  }
+  if (found.length === 0) return null;
+  const nums = new Set(found.flatMap((f) => f.nums));
+  if (nums.size !== 1 || found.some((f) => AMBIGUOUS_ALIASES.has(f.alias))) return "AMBIGUOUS";
+  return found.reduce((a, b) => (b.len > a.len ? b : a));
+}
+
 /** Deterministic parser for "surat <nama> [ayat] <angka>" spoken/typed commands (id-ID). */
 export function parseCommand(transcript: string): ParseResult {
   const text = normalizeText(transcript);
@@ -80,6 +124,31 @@ export function parseCommand(transcript: string): ParseResult {
 
   let surahNumber: number | undefined;
   let rest = tokens;
+
+  // "surat 2 ayat 255" / "surat dua ayat dua ratus lima puluh lima": surah given as a number.
+  if (best.length === 0) {
+    const sep = tokens.findIndex((t) => t === "ayat" || t === "ayah");
+    if (sep > 0 && sep < tokens.length - 1) {
+      const left = tokens.slice(0, sep).filter((t) => !FILLER.has(t));
+      const right = tokens.slice(sep + 1);
+      const toNum = (t: string[]) => (t.length === 1 && /^\d+$/.test(t[0]!) ? Number(t[0]) : parseIndonesianNumber(t));
+      const sn = toNum(left);
+      const an = toNum(right.filter((t) => !FILLER.has(t)));
+      if (sn !== null && an !== null) {
+        if (sn < 1 || sn > 114) return { status: "UNCLEAR" };
+        const max = getSurah(sn)!.verseCount;
+        if (an < 1 || an > max) return { status: "INVALID_VERSE", surahNumber: sn, ayahNumber: an, max };
+        return { status: "OK", surahNumber: sn, ayahNumber: an };
+      }
+    }
+    // Speech engines often misspell names ("al bakoroh"): fuzzy-match a window of tokens.
+    const fz = fuzzyAlias(tokens);
+    if (fz === "AMBIGUOUS") return { status: "UNCLEAR" };
+    if (fz) {
+      best = [{ start: fz.start, len: fz.len, nums: fz.nums, alias: fz.alias }];
+      bestLen = fz.len;
+    }
+  }
   if (best.length > 0) {
     const distinct = new Map<string, (typeof best)[number]>();
     for (const b of best) distinct.set(`${b.start}:${b.alias}`, b);
