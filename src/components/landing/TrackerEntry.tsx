@@ -122,7 +122,7 @@ export function TrackerEntry() {
           id={ids.input}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="KH-XXXX-XXXX-XXXX"
+          placeholder="KH-00000000"
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
