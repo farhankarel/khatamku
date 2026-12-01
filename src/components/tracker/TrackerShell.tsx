@@ -18,7 +18,7 @@ export function TrackerShell({
         {back && <div className="absolute left-3 top-5">{back}</div>}
         <Logo width={80} />
       </header>
-      <main id="main" className="relative flex-1 px-6 pb-8 pt-5">
+      <main id="main" className="stagger relative flex-1 px-6 pb-8 pt-5">
         {title && <h1 className="mb-5 text-center text-2xl font-bold">{title}</h1>}
         {children}
       </main>

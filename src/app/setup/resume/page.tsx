@@ -94,13 +94,13 @@ function ResumeForm() {
           return (
             <label
               key={v}
-              className={`flex min-h-14 cursor-pointer items-center gap-2 rounded-xl border-2 px-3 text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#9fe0a8] ${
+              className={`card-press flex min-h-14 cursor-pointer items-center gap-2 rounded-xl border-2 px-3 text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#9fe0a8] ${
                 sel ? "border-brand bg-brand/10" : "border-white/40"
               }`}
             >
               <input type="radio" name="resume" value={v} checked={sel} onChange={() => pick(v)} className="sr-only" />
               <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full border-2 border-brand">
-                {sel && <span className="size-3 rounded-full bg-brand" />}
+                {sel && <span className="pop size-3 rounded-full bg-brand" />}
               </span>
               {label}
             </label>
@@ -120,12 +120,13 @@ function ResumeForm() {
                 id={ids.ayah}
                 inputMode="numeric"
                 autoComplete="off"
+                placeholder="mis. 100"
                 disabled={!surah}
                 value={ayahText}
                 onChange={(e) => onAyah(e.target.value)}
                 aria-invalid={!!ayahError}
                 aria-describedby={`${ids.hint} ${ids.err}`}
-                className="on-light min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark disabled:opacity-60"
+                className="on-light field min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark placeholder:text-text-muted/70 disabled:opacity-60"
               />
               <p id={ids.hint} className="mt-1 text-xs text-text-soft">
                 {max ? `Ayat 1–${max}` : "Pilih surat dulu"}
@@ -146,7 +147,7 @@ function ResumeForm() {
 
       <div aria-live="polite" className="mt-6">
         {showPlan && plan && basePlan && (
-          <div className="on-light rounded-2xl bg-surface-light p-4 text-text-dark">
+          <div className="on-light rise rounded-2xl bg-surface-light p-4 text-text-dark">
             <h2 className="flex items-center gap-2 font-bold">
               <CheckCircle2 aria-hidden className="size-6 text-brand-action" />
               {choice === "RESUME" ? "Rencana khatam diperbarui" : "Rencana khatam"}

@@ -88,8 +88,8 @@ function DailyForm() {
               role="radio"
               aria-checked={active}
               onClick={() => choosePreset(n)}
-              className={`on-light relative min-h-12 rounded-full border-2 px-6 text-lg font-medium text-text-dark ${
-                active ? "border-brand bg-surface-light font-bold" : "border-white bg-white hover:bg-surface-light"
+              className={`on-light relative min-h-12 rounded-full border-2 px-6 text-lg font-medium text-text-dark hover:-translate-y-0.5 hover:shadow-md ${
+                active ? "pop border-brand bg-surface-light font-bold" : "border-white bg-white hover:bg-surface-light"
               }`}
             >
               {n} Ayat
@@ -108,13 +108,13 @@ function DailyForm() {
           onClick={toggleCustom}
           aria-expanded={customOpen}
           aria-controls={panelId}
-          className="flex min-h-14 w-full items-center justify-between px-4 text-left text-lg"
+          className="flex min-h-14 w-full items-center justify-between rounded-xl px-4 text-left text-lg hover:bg-surface-light active:bg-surface-light"
         >
           Tentukan ayat sendiri
-          <ChevronDown aria-hidden className={`size-5 transition-transform ${customOpen ? "rotate-180" : ""}`} />
+          <ChevronDown aria-hidden className={`size-5 transition-transform duration-200 ${customOpen ? "rotate-180" : ""}`} />
         </button>
         <div id={panelId} hidden={!customOpen} className="px-4 pb-4">
-          <div className="flex items-center gap-3 rounded-xl border border-text-muted/40 px-4">
+          <div className="field-wrap flex items-center gap-3 rounded-xl bg-white px-4">
             <input
               type="text"
               inputMode="numeric"

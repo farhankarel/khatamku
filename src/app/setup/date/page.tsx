@@ -70,7 +70,7 @@ export default function DateStep() {
                 type="button"
                 disabled={!startDate}
                 onClick={() => startDate && pickEnd(addCalendarMonths(startDate, s.months))}
-                className="min-h-11 rounded-full border border-white/40 px-4 text-sm font-semibold hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-11 rounded-full border border-white/40 px-4 text-sm font-semibold hover:-translate-y-0.5 hover:border-white/70 hover:bg-white/10 active:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
               >
                 {s.label}
               </button>
@@ -85,7 +85,7 @@ export default function DateStep() {
         </div>
 
         {plan && (
-          <div className="on-light rounded-2xl bg-surface-light p-4 text-text-dark" aria-live="polite">
+          <div className="on-light rise rounded-2xl bg-surface-light p-4 text-text-dark" aria-live="polite">
             <dl className="space-y-3">
               <div>
                 <dt className="text-sm text-text-muted">Durasi khatam</dt>
@@ -151,7 +151,7 @@ function DateField({
         disabled={disabled}
         aria-haspopup="dialog"
         aria-label={`${label}: ${value ? formatDateId(value) : "belum dipilih"}`}
-        className="on-light flex min-h-12 w-full items-center gap-3 rounded-xl bg-white px-4 text-left text-text-dark disabled:cursor-not-allowed disabled:opacity-60"
+        className={`on-light field flex min-h-12 w-full items-center gap-3 rounded-xl bg-white px-4 text-left text-text-dark disabled:cursor-not-allowed disabled:opacity-60 ${value ? "!border-brand-action/60" : ""} focus-visible:!border-brand-action active:bg-surface-light`}
       >
         <CalendarDays aria-hidden className="size-5 text-brand-action" />
         <span className={value ? "font-medium" : "text-text-muted"}>{value ? formatDateId(value) : placeholder}</span>

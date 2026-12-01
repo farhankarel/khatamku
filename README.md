@@ -91,6 +91,21 @@ Run on this branch (see “Tests” for commands): typecheck, lint, 81 unit test
 2. **Real microphone** on supported devices/browsers. Automated tests inject a fake `SpeechRecognition`; they prove the parser/adapter/fallbacks, **not** real speech recognition accuracy. Test on at least Chrome Android and Safari iOS before release and record the results.
 3. Metadata re-verification against the official Tanzil file, retention/deletion policy, real footer URLs (unchanged from v1).
 
+## Motion & component states
+
+Motion is plain CSS (no animation library), uses only `transform`/`opacity`, stays between 120 and 350 ms, and is switched off by `prefers-reduced-motion` (global rule in `src/app/globals.css`).
+
+| Where | What |
+|---|---|
+| Screen change | `src/app/template.tsx`: 220 ms fade on every navigation |
+| Content on load | `.stagger` (children rise in with ≤200 ms offsets) on setup, tracker and landing |
+| Progress bars | setup bar fills from the previous step (`.bar-step`); dashboard bar grows in (`.bar-grow`) |
+| Selection | `.pop` on radios, preset pills, selected date; mode illustration floats gently when selected |
+| Feedback | copy buttons swap to a check; success check/illustration pop; toast slides up; error text rises in; invalid fields shake once |
+| Listening | mic button pulses a ring (`.ping-ring`) while recording |
+
+Component states (all controls): **default · hover · focus-visible · pressed (`:active`, scale .97 + darker fill) · selected/checked · filled (text fields) · error (`aria-invalid`) · loading (`Button loading`, spinner, `aria-busy`) · disabled**. Hover effects only apply on devices that support hover. Fields use the shared `.field` / `.field-wrap` classes; buttons get pressed/transition behaviour from the global `button` rule; cards use `.card-press`.
+
 ## Architecture notes
 
 * `src/lib/khatam/*` — pure shared domain module (constants, calendar-safe dates in Asia/Jakarta, calculation engine, Zod validation). The server recomputes everything; client totals are never trusted.

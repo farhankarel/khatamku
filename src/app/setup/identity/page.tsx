@@ -101,9 +101,9 @@ export default function IdentityStep() {
         action={
           <div>
             <p className="mb-3 text-center text-xs text-text-soft">
-              Email digunakan untuk mengirim dan membantu memulihkan akses Khatam ID, bukan untuk promosi. Nama tampilan boleh Hamba Allah, tetapi email tetap disimpan.
+              Email hanya dipakai untuk Khatam ID dan kode verifikasi, tanpa promosi. Nama tampilan boleh Hamba Allah, tetapi email tetap kami simpan agar kamu bisa kembali ke perjalananmu.
             </p>
-            <Button type="submit" disabled={!canSubmit} aria-disabled={!canSubmit}>
+            <Button type="submit" loading={pending} disabled={!canSubmit && !pending} aria-disabled={!canSubmit}>
               {pending ? "Menyiapkan perjalanan khatam kamu…" : "Lanjutkan"}
             </Button>
           </div>
@@ -123,9 +123,9 @@ export default function IdentityStep() {
               aria-checked={identity.useCustomName}
               aria-labelledby="toggle-label"
               onClick={() => setIdentity({ useCustomName: !identity.useCustomName, displayName: "" })}
-              className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${identity.useCustomName ? "bg-brand" : "bg-white/30"}`}
+              className={`group relative h-8 w-14 shrink-0 rounded-full transition-colors duration-200 hover:brightness-110 ${identity.useCustomName ? "bg-brand" : "bg-white/30"}`}
             >
-              <span className={`absolute top-1 size-6 rounded-full bg-white transition-all ${identity.useCustomName ? "left-7" : "left-1"}`} />
+              <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all duration-200 group-active:w-7 ${identity.useCustomName ? "left-7 group-active:left-6" : "left-1"}`} />
             </button>
           </div>
 
@@ -143,7 +143,7 @@ export default function IdentityStep() {
                 value={identity.displayName}
                 onChange={(e) => setIdentity({ displayName: e.target.value })}
                 aria-invalid={nameTooLong}
-                className="on-light mt-2 min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark placeholder:text-text-muted/70"
+                className="on-light field mt-2 min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark placeholder:text-text-muted/70"
               />
               <p className={`mt-2 text-sm ${nameTooLong ? "font-semibold text-danger" : "text-text-soft"}`}>
                 {nameTooLong ? `Maksimal ${MAX_NAME_LENGTH} karakter.` : "Nama ini akan tampil di tracker kamu."}
@@ -163,14 +163,14 @@ export default function IdentityStep() {
           </label>
           <div className="mt-1 flex items-center gap-2">
             <p id={ids.emailHelp} className="text-text-soft">
-              Digunakan untuk mengirimkan khatam ID
+              Khatam ID dikirim ke email ini. Kamu juga memakainya untuk verifikasi saat masuk tracker dari perangkat baru.
             </p>
             <button
               type="button"
               onClick={() => setExplainer(true)}
               aria-label="Apa itu Khatam ID?"
               aria-haspopup="dialog"
-              className="grid size-11 shrink-0 place-items-center rounded-full text-brand"
+              className="grid size-11 shrink-0 place-items-center rounded-full text-brand hover:bg-brand/10 active:bg-brand/20"
             >
               <Info aria-hidden className="size-5" />
             </button>
@@ -186,7 +186,7 @@ export default function IdentityStep() {
             onBlur={() => setTouched(true)}
             aria-invalid={touched && !!emailError}
             aria-describedby={`${ids.emailHelp} ${ids.emailErr}`}
-            className="on-light min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark placeholder:text-text-muted/70"
+            className="on-light field min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark placeholder:text-text-muted/70"
           />
           <p id={ids.emailErr} aria-live="polite" className="mt-2 min-h-5 text-sm font-semibold text-danger">
             {(touched && emailError) || fieldErrors.email || ""}
@@ -195,7 +195,7 @@ export default function IdentityStep() {
 
         <div role="alert" data-testid="form-error" className="mt-2">
           {serverError && (
-            <p className="rounded-xl border border-danger/50 bg-danger/10 p-3 text-sm text-danger">
+            <p className="rise rounded-xl border border-danger/50 bg-danger/10 p-3 text-sm text-danger">
               {serverError.message}{" "}
               {serverError.backTo && (
                 <Link href={serverError.backTo} className="font-bold underline">

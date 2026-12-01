@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, IdCard } from "lucide-react";
+import { ArrowRight, IdCard, Loader2 } from "lucide-react";
 import { normalizeKhatamId } from "@/lib/khatam/id";
 
 const HINT_KEY = "khatamku:last-id"; // the ONLY thing kept in localStorage: an opt-in canonical ID (public reference)
@@ -139,27 +139,27 @@ export function TrackerEntry() {
           inputMode="text"
           aria-invalid={!!error}
           aria-describedby={error ? ids.err : undefined}
-          className="min-h-12 w-full rounded-xl bg-white pl-12 pr-4 text-lg text-text-dark placeholder:text-text-muted/70"
+          className="field min-h-12 w-full rounded-xl bg-white pl-12 pr-4 text-lg text-text-dark placeholder:text-text-muted/70"
         />
       </div>
-      <p id={ids.err} role="alert" className="mt-2 min-h-5 text-sm font-semibold text-danger">
+      <p id={ids.err} role="alert" key={error} className={`mt-2 min-h-5 text-sm font-semibold text-danger ${error ? "rise" : ""}`}>
         {error}
       </p>
       <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-text-soft">
-        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-5 accent-[#50a65c]" />
+        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-5 cursor-pointer accent-[#50a65c] transition-transform duration-100 active:scale-90" />
         Ingat di perangkat ini
       </label>
       <button
         type="submit"
         disabled={busy}
-        className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-brand px-6 text-base font-bold text-brand hover:bg-brand/10 disabled:opacity-60"
+        className="group mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-brand px-6 text-base font-bold text-brand hover:bg-brand/10 active:bg-brand/20 disabled:cursor-progress disabled:opacity-70"
       >
         Masuk ke Tracker
-        <ArrowRight aria-hidden className="size-5" />
+        {busy ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <ArrowRight aria-hidden className="size-5 transition-transform duration-150 group-hover:translate-x-0.5" />}
       </button>
       <p className="mt-2 text-sm text-text-soft">Lanjutkan perjalanan khatam kamu.</p>
       {hasDeviceData && (
-        <button type="button" onClick={forget} className="mt-2 min-h-11 text-sm text-text-soft underline underline-offset-4">
+        <button type="button" onClick={forget} className="mt-2 min-h-11 rounded-lg px-1 text-sm text-text-soft underline underline-offset-4 hover:text-white active:text-white/70">
           Hapus histori perangkat
         </button>
       )}

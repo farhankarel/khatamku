@@ -42,7 +42,7 @@ export function Sheet({
             <h2 id={titleId} className="text-lg font-bold">
               {title}
             </h2>
-            <button type="button" onClick={onClose} aria-label="Tutup" className="grid size-11 place-items-center rounded-full hover:bg-surface-light">
+            <button type="button" onClick={onClose} aria-label="Tutup" className="grid size-11 place-items-center rounded-full hover:bg-surface-light active:bg-brand/20">
               <X aria-hidden className="size-5" />
             </button>
           </div>

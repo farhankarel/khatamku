@@ -81,16 +81,16 @@ export function SurahCombobox({
               setQuery("");
             }
           }}
-          className="min-h-12 w-full rounded-xl bg-white px-4 pr-10 text-lg text-text-dark placeholder:text-text-muted/70"
+          className="field min-h-12 w-full rounded-xl bg-white px-4 pr-10 text-lg text-text-dark placeholder:text-text-muted/70"
         />
-        <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-text-dark" />
+        <ChevronDown aria-hidden className={`pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-text-dark transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
       </div>
       {open && (
         <ul
           id={listId}
           role="listbox"
           aria-label={label}
-          className="on-light absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl bg-white py-1 text-text-dark shadow-xl"
+          className="on-light toast-in absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl bg-white py-1 text-text-dark shadow-xl"
         >
           {results.length === 0 && <li className="px-4 py-3 text-sm text-text-muted">Surat tidak ditemukan.</li>}
           {results.map((n, i) => {
@@ -106,7 +106,7 @@ export function SurahCombobox({
                 ref={(el) => {
                   if (el && i === active && open) el.scrollIntoView?.({ block: "nearest" });
                 }}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 px-4 py-2 ${i === active ? "bg-surface-light" : ""} ${n === value ? "font-bold" : ""}`}
+                className={`flex min-h-11 cursor-pointer items-center gap-3 px-4 py-2 transition-colors duration-100 active:bg-brand/20 ${i === active ? "bg-surface-light" : "hover:bg-surface-light/70"} ${n === value ? "font-bold" : ""}`}
               >
                 <span className="w-7 text-right text-sm text-text-muted">{n}</span>
                 <span>{s.name}</span>

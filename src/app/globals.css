@@ -6,6 +6,7 @@
   --color-brand-highlight: #70b479;
   --color-brand-action: #28743a;
   --color-brand-action-hover: #1f6030;
+  --color-brand-action-active: #174d27;
   --color-canvas: #232323;
   --color-canvas-raised: #2d2d2d;
   --color-surface-light: #edf6ef;
@@ -93,6 +94,78 @@ dialog.sheet::backdrop {
   text-shadow: -0.035em 0.035em 0 var(--color-brand-highlight);
   user-select: none;
 }
+
+/* ---------------------------------------------------------------------------
+   Motion system. Only transform/opacity are animated (cheap, GPU-friendly); durations
+   are short (120–350ms) and every rule is neutralised by prefers-reduced-motion below.
+   --------------------------------------------------------------------------- */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+@keyframes bar-step { from { width: var(--from, 0%); } }
+@keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ping-ring { 0% { transform: scale(0.9); opacity: 0.55; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+.page-enter { animation: fade-in 220ms ease-out both; }
+.rise { animation: rise 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.stagger > * { animation: rise 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.stagger > :nth-child(2) { animation-delay: 40ms; }
+.stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(5) { animation-delay: 160ms; }
+.stagger > :nth-child(n + 6) { animation-delay: 200ms; }
+.pop { animation: pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.shake { animation: shake 320ms ease-in-out; }
+.bar-step { animation: bar-step 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.bar-grow { transform-origin: left center; animation: bar-grow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.toast-in { animation: toast-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.float { animation: float 3.2s ease-in-out infinite; }
+.ping-ring::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid currentColor; animation: ping-ring 1.2s ease-out infinite; pointer-events: none; }
+dialog.sheet::backdrop { animation: fade-in 200ms ease-out both; }
+
+/* Pressed / hover feedback shared by every button-like control. Kept in a low-priority
+   layer so component classes (e.g. transition-[width]) can still override it. */
+@layer components {
+  button,
+  [role="button"],
+  .press {
+    transition:
+      transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease,
+      box-shadow 150ms ease;
+  }
+  button:not(:disabled):active,
+  .press:active {
+    transform: scale(0.97);
+  }
+  /* Cards (radio labels): lift on hover, press on active. */
+  .card-press {
+    transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 160ms ease, border-color 150ms ease, background-color 150ms ease;
+  }
+  .card-press:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgb(0 0 0 / 0.25); }
+  .card-press:active { transform: scale(0.98); box-shadow: none; }
+}
+
+/* Text fields. States: default · hover · focus · filled · error · disabled/read-only. */
+.field {
+  border: 2px solid transparent;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.field:hover:not(:disabled):not(:read-only):not(:focus) { border-color: rgb(40 116 58 / 0.4); }
+.field:not(:placeholder-shown):not(:focus):not([aria-invalid="true"]):not(:disabled) { border-color: rgb(40 116 58 / 0.6); } /* filled */
+.field:focus { outline: none; border-color: var(--color-brand-action); box-shadow: 0 0 0 4px rgb(80 166 92 / 0.3); }
+.field[aria-invalid="true"] { border-color: var(--color-danger-on-light); animation: shake 320ms ease-in-out; }
+.field:disabled { cursor: not-allowed; }
+.field-wrap { border: 2px solid transparent; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.field-wrap:hover { border-color: rgb(40 116 58 / 0.4); }
+.field-wrap:focus-within { border-color: var(--color-brand-action); box-shadow: 0 0 0 4px rgb(80 166 92 / 0.3); }
+.field-wrap:focus-within input:focus { outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *,

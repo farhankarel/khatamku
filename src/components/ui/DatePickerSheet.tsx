@@ -113,7 +113,7 @@ function PickerBody({
                 onClick={() => setSelected(iso)}
                 className={[
                   "size-11 rounded-full text-sm font-medium",
-                  isSel ? "bg-brand-action text-white" : "hover:bg-surface-light",
+                  isSel ? "pop bg-brand-action text-white" : "hover:bg-surface-light active:bg-brand/20",
                   isToday && !isSel ? "ring-2 ring-brand-action" : "",
                   disabled ? "cursor-not-allowed text-text-muted/40 hover:bg-transparent" : "",
                 ].join(" ")}
@@ -139,7 +139,7 @@ function PickerBody({
               setView(parseIso(v)!);
             }
           }}
-          className="mt-1 block min-h-11 w-full rounded-xl border border-text-muted/40 px-3 font-normal"
+          className="field mt-1 block min-h-11 w-full rounded-xl border-text-muted/40 px-3 font-normal"
         />
       </label>
 
@@ -147,7 +147,7 @@ function PickerBody({
         type="button"
         disabled={!selected}
         onClick={() => selected && onConfirm(selected)}
-        className="mt-5 min-h-12 w-full rounded-xl bg-brand-action text-base font-bold text-white hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:bg-text-muted/30"
+        className="mt-5 min-h-12 w-full rounded-xl bg-brand-action text-base font-bold text-white hover:bg-brand-action-hover active:bg-brand-action-active disabled:cursor-not-allowed disabled:bg-text-muted/30"
       >
         Pilih
       </button>

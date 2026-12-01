@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Mic, MicOff, Info } from "lucide-react";
+import { Loading } from "@/components/ui/Loading";
 import { TrackerShell } from "@/components/tracker/TrackerShell";
 import { useProgress } from "@/components/tracker/useProgress";
 import { SurahCombobox } from "@/components/quran/SurahCombobox";
@@ -20,13 +21,13 @@ import type { ProgressDTO } from "@/lib/server/tracker";
 export default function LogPage() {
   const { progress, state, retry, reload } = useProgress();
   const [notice, setNotice] = useState("");
-  if (state === "loading") return <TrackerShell><p className="mt-20 text-center">Memuat…</p></TrackerShell>;
+  if (state === "loading") return <TrackerShell><Loading /></TrackerShell>;
   if (state === "error" || !progress) {
     return (
       <TrackerShell>
         <div className="mt-20 text-center">
           <p>Gagal memuat data. Periksa koneksi kamu.</p>
-          <button onClick={retry} className="mt-4 min-h-12 rounded-xl bg-brand-action px-6 font-bold">Coba lagi</button>
+          <button onClick={retry} className="mt-4 min-h-12 rounded-xl bg-brand-action px-6 font-bold hover:bg-brand-action-hover active:bg-brand-action-active">Coba lagi</button>
         </div>
       </TrackerShell>
     );
@@ -189,18 +190,18 @@ function LogForm({ progress, notice, onConflict }: { progress: ProgressDTO; noti
   if (step === "review" && preview && surah !== null && ayah !== null) {
     return (
       <TrackerShell
-        back={<button type="button" aria-label="Ubah bacaan" onClick={() => setStep("input")} className="grid size-11 place-items-center rounded-full hover:bg-white/10"><ArrowLeft aria-hidden className="size-5" /></button>}
+        back={<button type="button" aria-label="Ubah bacaan" onClick={() => setStep("input")} className="grid size-11 place-items-center rounded-full hover:bg-white/10 active:bg-white/20"><ArrowLeft aria-hidden className="size-5" /></button>}
         title="Bacaan yang akan dicatat"
         action={
           <>
             <p role="alert" className="mb-2 min-h-5 text-center text-sm font-semibold text-danger" data-testid="log-error">{error}</p>
-            <Button onClick={save} arrow={false} disabled={busy || (needsLarge && !confirmLarge) || (needsEarly && !confirmEarly)}>
+            <Button onClick={save} arrow={false} loading={busy} disabled={(needsLarge && !confirmLarge) || (needsEarly && !confirmEarly)}>
               {busy ? "Menyimpan…" : "Simpan Bacaan"}
             </Button>
           </>
         }
       >
-        <div className="on-light rounded-2xl bg-surface-light p-4 text-text-dark">
+        <div className="on-light rise rounded-2xl bg-surface-light p-4 text-text-dark">
           <p className="text-sm text-text-muted">Ayat terakhir yang sudah selesai kamu baca</p>
           <p className="mt-1 text-sm">
             {progress.current.last ? formatPosition(progress.current.last) : "Belum ada"} <span aria-hidden>→</span><span className="sr-only">menjadi</span>{" "}
@@ -215,13 +216,13 @@ function LogForm({ progress, notice, onConflict }: { progress: ProgressDTO; noti
           {preview.completes && <p className="mt-3 rounded-lg bg-white p-3 text-sm font-semibold text-brand-action">Ini adalah ayat terakhir Al-Qur’an. Perjalanan khatam kamu akan selesai.</p>}
         </div>
         {needsLarge && (
-          <label className="mt-4 flex cursor-pointer gap-3 rounded-xl border border-white/30 p-3 text-sm">
+          <label className="mt-4 flex cursor-pointer gap-3 rounded-xl border border-white/30 p-3 text-sm transition-colors hover:border-white/60 hover:bg-white/5 active:bg-white/10 has-[:checked]:border-brand has-[:checked]:bg-brand/10">
             <input type="checkbox" checked={confirmLarge} onChange={(e) => setConfirmLarge(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#50a65c]" />
             <span>Saya membaca secara berurutan sampai posisi ini ({fmt(preview.delta)} ayat sekaligus).</span>
           </label>
         )}
         {needsEarly && (
-          <label className="mt-4 flex cursor-pointer gap-3 rounded-xl border border-white/30 p-3 text-sm">
+          <label className="mt-4 flex cursor-pointer gap-3 rounded-xl border border-white/30 p-3 text-sm transition-colors hover:border-white/60 hover:bg-white/5 active:bg-white/10 has-[:checked]:border-brand has-[:checked]:bg-brand/10">
             <input type="checkbox" checked={confirmEarly} onChange={(e) => setConfirmEarly(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#50a65c]" />
             <span>Tanggal mulai ({formatDateId(progress.startDate)}) belum tiba. Saya ingin mencatat bacaan lebih awal; tanggal mulai rencana tidak berubah.</span>
           </label>
@@ -234,7 +235,7 @@ function LogForm({ progress, notice, onConflict }: { progress: ProgressDTO; noti
   const listening = voice === "listening" || voice === "permission";
   return (
     <TrackerShell
-      back={<Link href="/tracker" aria-label="Kembali ke tracker" className="grid size-11 place-items-center rounded-full hover:bg-white/10"><ArrowLeft aria-hidden className="size-5" /></Link>}
+      back={<Link href="/tracker" aria-label="Kembali ke tracker" className="grid size-11 place-items-center rounded-full hover:bg-white/10 active:bg-white/20"><ArrowLeft aria-hidden className="size-5" /></Link>}
       title="Catat bacaan terakhir"
       action={<Button disabled={!canReview} onClick={() => setStep("review")} arrow={false}>Tinjau Bacaan</Button>}
     >
@@ -251,7 +252,7 @@ function LogForm({ progress, notice, onConflict }: { progress: ProgressDTO; noti
           onClick={listen}
           disabled={supported !== true}
           aria-pressed={listening}
-          className={`mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 font-bold ${listening ? "border-danger text-danger" : "border-brand text-brand"} hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50`}
+          className={`relative mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 font-bold ${listening ? "ping-ring border-danger text-danger" : "border-brand text-brand"} hover:bg-white/5 active:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50`}
         >
           {listening ? <MicOff aria-hidden className="size-5" /> : <Mic aria-hidden className="size-5" />}
           {listening ? "Batalkan" : "Ucapkan surat dan ayat terakhir"}
@@ -279,7 +280,7 @@ function LogForm({ progress, notice, onConflict }: { progress: ProgressDTO; noti
               onChange={(e) => setAyahText(e.target.value)}
               aria-invalid={!!ayahError}
               aria-describedby={`${ids.hint} ${ids.err}`}
-              className="on-light min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark disabled:opacity-60"
+              className="on-light field min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark placeholder:text-text-muted/70 disabled:opacity-60"
             />
             <p id={ids.hint} className="mt-1 text-xs text-text-soft">{max ? `Ayat 1–${max}` : "Pilih surat dulu"}</p>
           </div>

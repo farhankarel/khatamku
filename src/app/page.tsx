@@ -9,7 +9,7 @@ export default function Landing() {
   return (
     <div className="mx-auto w-full max-w-[30rem]">
       <main id="main" className="bg-canvas">
-        <section className="flex flex-col items-center px-4 pt-8">
+        <section className="stagger flex flex-col items-center px-4 pt-8">
           <Logo />
           <h1 className="mt-10 self-start text-[2rem] font-bold leading-tight">
             Khatam Qur’an <span className="text-brand">adalah perjalanan,</span> bukan perlombaan
@@ -19,7 +19,7 @@ export default function Landing() {
           </LinkButton>
           <TrackerEntry />
         </section>
-        <Motif className="mt-6" />
+        <div className="rise" style={{ animationDelay: "240ms" }}><Motif className="mt-6" /></div>
       </main>
 
       <footer className="on-light bg-white text-text-dark">

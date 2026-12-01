@@ -108,7 +108,7 @@ function AccessForm({ handoff }: { handoff: Handoff }) {
           type="button"
           aria-label={challenge ? "Ubah email" : "Kembali"}
           onClick={() => (challenge ? (setChallenge(null), setError(""), setInfo("")) : router.push("/"))}
-          className="grid size-11 place-items-center rounded-full hover:bg-white/10"
+          className="grid size-11 place-items-center rounded-full hover:bg-white/10 active:bg-white/20"
         >
           <ArrowLeft aria-hidden className="size-5" />
         </button>
@@ -137,14 +137,14 @@ function AccessForm({ handoff }: { handoff: Handoff }) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             aria-describedby={ids.err}
-            className="on-light mt-2 min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark placeholder:text-text-muted/70"
+            className="on-light field mt-2 min-h-12 w-full rounded-xl bg-white px-4 text-lg text-text-dark placeholder:text-text-muted/70"
           />
           <p id={ids.err} role="alert" className="mt-2 min-h-5 text-sm font-semibold text-danger">{error}</p>
-          <Button type="submit" className="mt-4" disabled={busy || !emailOk}>{busy ? "Mengirim…" : "Kirim Kode"}</Button>
+          <Button type="submit" className="mt-4" loading={busy} disabled={!emailOk && !busy}>{busy ? "Mengirim…" : "Kirim Kode"}</Button>
         </form>
       ) : (
         <form className="mt-8" noValidate onSubmit={verify}>
-          <p role="status" className="mb-4 rounded-xl bg-white/10 p-3 text-sm">{info}</p>
+          <p role="status" className="rise mb-4 rounded-xl bg-white/10 p-3 text-sm">{info}</p>
           <label htmlFor={ids.code} className="block text-base font-semibold">Kode verifikasi</label>
           <input
             id={ids.code}
@@ -156,11 +156,11 @@ function AccessForm({ handoff }: { handoff: Handoff }) {
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             aria-describedby={ids.err}
-            className="on-light mt-2 min-h-14 w-full rounded-xl bg-white px-4 text-center text-2xl tracking-[0.4em] text-text-dark placeholder:text-text-muted/50"
+            className="on-light field mt-2 min-h-14 w-full rounded-xl bg-white px-4 text-center text-2xl tracking-[0.4em] text-text-dark placeholder:text-text-muted/50"
           />
           <p id={ids.err} role="alert" className="mt-2 min-h-5 text-sm font-semibold text-danger">{error}</p>
-          <Button type="submit" className="mt-4" arrow={false} disabled={busy || code.length !== 6}>{busy ? "Memverifikasi…" : "Verifikasi & Masuk"}</Button>
-          <button type="button" disabled={cooldown > 0 || busy} onClick={() => void sendCode()} className="mt-3 min-h-11 w-full text-sm font-semibold text-brand underline-offset-4 hover:underline disabled:text-white/50 disabled:no-underline">
+          <Button type="submit" className="mt-4" arrow={false} loading={busy} disabled={code.length !== 6 && !busy}>{busy ? "Memverifikasi…" : "Verifikasi & Masuk"}</Button>
+          <button type="button" disabled={cooldown > 0 || busy} onClick={() => void sendCode()} className="mt-3 min-h-11 w-full rounded-lg text-sm font-semibold text-brand underline-offset-4 hover:bg-white/5 hover:underline active:bg-white/10 disabled:text-white/50 disabled:no-underline disabled:hover:bg-transparent">
             {cooldown > 0 ? `Kirim ulang kode (${cooldown} dtk)` : "Kirim ulang kode"}
           </button>
         </form>

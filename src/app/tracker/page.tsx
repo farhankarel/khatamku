@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Copy, LogOut, Mic, PenLine } from "lucide-react";
+import { Check, CheckCircle2, Copy, LogOut, Mic, PenLine } from "lucide-react";
+import { Loading } from "@/components/ui/Loading";
 import { TrackerShell } from "@/components/tracker/TrackerShell";
 import { useProgress } from "@/components/tracker/useProgress";
 import { useToast } from "@/components/ui/Toast";
@@ -20,6 +21,7 @@ export default function Dashboard() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [logsState, setLogsState] = useState<"loading" | "ready" | "error">("loading");
   const [menu, setMenu] = useState(false);
+  const [copied, setCopied] = useState(false);
   const toast = useToast();
   const version = p?.version;
 
@@ -44,13 +46,13 @@ export default function Dashboard() {
     router.replace("/");
   }
 
-  if (state === "loading") return <TrackerShell><p className="mt-20 text-center">Memuat…</p></TrackerShell>;
+  if (state === "loading") return <TrackerShell><Loading /></TrackerShell>;
   if (state === "error" || !p) {
     return (
       <TrackerShell>
         <div className="mt-20 text-center">
           <p>Gagal memuat tracker. Periksa koneksi kamu.</p>
-          <button onClick={retry} className="mt-4 min-h-12 rounded-xl bg-brand-action px-6 font-bold">
+          <button onClick={retry} className="mt-4 min-h-12 rounded-xl bg-brand-action px-6 font-bold hover:bg-brand-action-hover active:bg-brand-action-active">
             Coba lagi
           </button>
         </div>
@@ -73,24 +75,26 @@ export default function Dashboard() {
               try {
                 await navigator.clipboard.writeText(p.khatamId);
                 toast.show("Khatam ID berhasil disalin");
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1600);
               } catch {
                 toast.show("Gagal menyalin.");
               }
             }}
             aria-label={`Salin Khatam ID ${p.khatamId}`}
-            className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/30 px-4 text-sm font-semibold"
+            className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/30 px-4 text-sm font-semibold hover:border-white/60 hover:bg-white/5 active:bg-white/10"
           >
-            {p.khatamId} <Copy aria-hidden className="size-4" />
+            {p.khatamId} {copied ? <Check aria-hidden className="pop size-4 text-brand" /> : <Copy aria-hidden className="size-4" />}
           </button>
         </div>
         <div className="relative">
-          <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu((m) => !m)} className="grid size-11 place-items-center rounded-full hover:bg-white/10" aria-label="Menu">
+          <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu((m) => !m)} className="grid size-11 place-items-center rounded-full hover:bg-white/10 active:bg-white/20" aria-label="Menu">
             <LogOut aria-hidden className="size-5" />
           </button>
           {menu && (
-            <div role="menu" className="on-light absolute right-0 z-20 w-56 rounded-xl bg-white p-1 text-sm text-text-dark shadow-xl">
-              <button role="menuitem" onClick={() => leave(false)} className="min-h-11 w-full rounded-lg px-3 text-left hover:bg-surface-light">Keluar</button>
-              <button role="menuitem" onClick={() => leave(true)} className="min-h-11 w-full rounded-lg px-3 text-left hover:bg-surface-light">Hapus histori perangkat</button>
+            <div role="menu" className="on-light toast-in absolute right-0 z-20 w-56 rounded-xl bg-white p-1 text-sm text-text-dark shadow-xl">
+              <button role="menuitem" onClick={() => leave(false)} className="min-h-11 w-full rounded-lg px-3 text-left hover:bg-surface-light active:bg-brand/20">Keluar</button>
+              <button role="menuitem" onClick={() => leave(true)} className="min-h-11 w-full rounded-lg px-3 text-left hover:bg-surface-light active:bg-brand/20">Hapus histori perangkat</button>
             </div>
           )}
         </div>
@@ -101,7 +105,7 @@ export default function Dashboard() {
           <CheckCircle2 aria-hidden className="mx-auto size-10 text-brand-action" />
           <h2 id="done" className="mt-2 text-xl font-bold text-brand-action">Alhamdulillah, kamu telah khatam!</h2>
           <p className="mt-1 text-sm text-text-muted">Selesai pada {p.completedAt ? formatDateId(p.completedAt.slice(0, 10)) : "—"} · 6.236 dari 6.236 ayat</p>
-          <Link href="/setup" className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-action font-bold text-white">
+          <Link href="/setup" className="press mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-action font-bold text-white hover:bg-brand-action-hover active:bg-brand-action-active">
             Mulai perjalanan baru
           </Link>
         </section>
@@ -117,7 +121,7 @@ export default function Dashboard() {
           <p className="text-sm text-text-muted">{fmt(p.current.versesRead)} / 6.236 ayat</p>
         </div>
         <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.percent} aria-label="Progres khatam" className="mt-2 h-3 overflow-hidden rounded-full bg-white">
-          <div className="h-full rounded-full bg-brand-action" style={{ width: `${s.percent}%` }} />
+          <div className="bar-grow h-full rounded-full bg-brand-action" style={{ width: `${s.percent}%` }} />
         </div>
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <Item label="Sisa ayat" value={`${fmt(s.remainingVerses)} ayat`} />
@@ -157,10 +161,10 @@ export default function Dashboard() {
 
       {!completed && (
         <div className="mt-5 space-y-3">
-          <Link href="/tracker/log" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-action text-base font-bold text-white hover:bg-brand-action-hover">
+          <Link href="/tracker/log" className="press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-action text-base font-bold text-white hover:bg-brand-action-hover active:bg-brand-action-active">
             <PenLine aria-hidden className="size-5" /> Catat Bacaan
           </Link>
-          <Link href="/tracker/log?voice=1" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-brand text-base font-bold text-brand hover:bg-brand/10">
+          <Link href="/tracker/log?voice=1" className="press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-brand text-base font-bold text-brand hover:bg-brand/10 active:bg-brand/20">
             <Mic aria-hidden className="size-5" /> Catat dengan suara
           </Link>
         </div>
@@ -178,7 +182,7 @@ export default function Dashboard() {
         {logsState === "ready" && logs.length === 0 && <p className="text-text-soft">Belum ada bacaan yang dicatat.</p>}
         <ol className="space-y-2">
           {logs.map((l) => (
-            <li key={l.id} className="on-light rounded-xl bg-white p-3 text-text-dark">
+            <li key={l.id} className="on-light rise rounded-xl bg-white p-3 text-text-dark">
               <p className="text-xs text-text-muted">{formatDateTime(l.recordedAt)}</p>
               <p className="font-semibold">
                 {l.previous ? formatPosition(l.previous) : "Awal"} → {formatPosition(l.current)}
@@ -194,7 +198,7 @@ export default function Dashboard() {
           )}
         </ol>
         {cursor && (
-          <button onClick={() => void loadLogs(cursor, true)} className="mt-3 min-h-11 w-full rounded-xl border border-white/30 font-semibold">
+          <button onClick={() => void loadLogs(cursor, true)} className="mt-3 min-h-11 w-full rounded-xl border border-white/30 font-semibold hover:bg-white/5 active:bg-white/10">
             Muat lebih banyak
           </button>
         )}

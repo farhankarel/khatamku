@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Clock, Copy, Info, BookOpen } from "lucide-react";
+import { Calendar, Check, Clock, Copy, Info, BookOpen } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { SuccessBook } from "@/components/setup/Illustrations";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
+import { Loading } from "@/components/ui/Loading";
 import { useSetup } from "@/components/setup/SetupProvider";
 import { formatDateId } from "@/lib/khatam/dates";
 import { formatPosition } from "@/lib/quran/position";
@@ -43,6 +44,7 @@ export default function SuccessStep() {
   const [retrying, setRetrying] = useState(false);
   const [retryMsg, setRetryMsg] = useState("");
   const [cooldown, setCooldown] = useState(0);
+  const [copied, setCopied] = useState(false);
   const polls = useRef(0);
   const toast = useToast();
 
@@ -86,7 +88,7 @@ export default function SuccessStep() {
   }, [cooldown]);
 
   if (state === "loading") {
-    return <Centered>Memuat…</Centered>;
+    return <Centered><Loading /></Centered>;
   }
   if (state === "error" || !r) {
     return (
@@ -104,7 +106,12 @@ export default function SuccessStep() {
   const statusCopy = r.emailNotSent ? DEV_EMAIL_COPY : EMAIL_STATUS_COPY[r.emailStatus];
 
   async function copyId() {
-    toast.show((await copyText(r!.khatamId)) ? "Khatam ID berhasil disalin" : "Gagal menyalin. Salin manual dari layar.");
+    const ok = await copyText(r!.khatamId);
+    toast.show(ok ? "Khatam ID berhasil disalin" : "Gagal menyalin. Salin manual dari layar.");
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    }
   }
   async function save() {
     if (typeof navigator !== "undefined" && "share" in navigator) {
@@ -145,7 +152,7 @@ export default function SuccessStep() {
         <Logo width={88} />
       </header>
       <main id="main" className="mt-6 flex-1">
-        <SuccessBook className="mx-auto h-24 w-28" />
+        <SuccessBook className="pop float mx-auto h-24 w-28" />
         <h1 className="mt-2 text-center text-3xl font-bold">Alhamdulillah!</h1>
         <p className="mt-1 text-center text-lg font-bold text-brand">Tracker khatam berhasil dibuat</p>
         <p className="mt-3 text-center text-text-soft">
@@ -162,8 +169,8 @@ export default function SuccessStep() {
               <p className="text-3xl font-bold tracking-wider text-brand-action" data-testid="khatam-id">
                 {r.khatamId}
               </p>
-              <button type="button" onClick={copyId} aria-label="Salin Khatam ID" className="grid size-11 place-items-center rounded-full hover:bg-white">
-                <Copy aria-hidden className="size-5 text-brand-action" />
+              <button type="button" onClick={copyId} aria-label="Salin Khatam ID" className="grid size-11 place-items-center rounded-full hover:bg-white active:bg-brand/20">
+                {copied ? <Check aria-hidden className="pop size-5 text-brand-action" /> : <Copy aria-hidden className="size-5 text-brand-action" />}
               </button>
             </div>
             <p className="mt-2 flex items-start justify-center gap-2 text-left text-sm text-text-muted">
@@ -173,7 +180,7 @@ export default function SuccessStep() {
             <button
               type="button"
               onClick={save}
-              className="mt-3 inline-flex min-h-11 items-center justify-center px-3 font-bold text-brand-action underline underline-offset-4"
+              className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg px-3 font-bold text-brand-action underline underline-offset-4 hover:bg-white/70 active:bg-white"
             >
               {canShare ? "Simpan ke Notes" : "Salin untuk disimpan"}
             </button>
@@ -184,7 +191,7 @@ export default function SuccessStep() {
                   type="button"
                   onClick={retry}
                   disabled={retrying || cooldown > 0}
-                  className="min-h-11 rounded-xl border-2 border-brand-action px-4 font-bold text-brand-action disabled:opacity-50"
+                  className="min-h-11 rounded-xl border-2 border-brand-action px-4 font-bold text-brand-action hover:bg-white active:bg-brand/20 disabled:opacity-50"
                 >
                   {retrying ? "Mengirim…" : cooldown > 0 ? `Kirim ulang email (${cooldown} dtk)` : "Kirim ulang email"}
                 </button>
@@ -226,7 +233,7 @@ export default function SuccessStep() {
         <button
           type="button"
           onClick={() => { clearAll(); router.push("/"); }}
-          className="flex min-h-12 w-full items-center justify-center rounded-xl font-bold text-brand hover:bg-white/5"
+          className="flex min-h-12 w-full items-center justify-center rounded-xl font-bold text-brand hover:bg-white/5 active:bg-white/10"
         >
           
           Kembali ke Beranda
