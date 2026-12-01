@@ -1,16 +1,15 @@
-import { randomBytes, randomInt } from "node:crypto";
-import { ID_ALPHABET, KHATAM_ID_RE, LEGACY_ID_RE } from "@/lib/khatam/id";
+import { randomInt } from "node:crypto";
+import { KHATAM_ID_RE, LEGACY6_ID_RE, LEGACY12_ID_RE } from "@/lib/khatam/id";
 
-export { KHATAM_ID_RE, LEGACY_ID_RE };
+export { KHATAM_ID_RE, LEGACY6_ID_RE, LEGACY12_ID_RE };
 
 /**
- * New Khatam ID: 12 characters x 5 bits = 60 bits of CSPRNG output (`KH-XXXX-XXXX-XXXX`).
- * `byte & 31` is unbiased because 256 is a multiple of 32.
+ * New Khatam ID: `KH-` + 8 digits drawn uniformly from the CSPRNG (`crypto.randomInt` uses
+ * rejection sampling, so there is no modulo bias). 10^8 values; the DB unique constraint plus the
+ * bounded retry in createJourney handle collisions.
  */
-export function generateKhatamId(bytes: (n: number) => Uint8Array = randomBytes): string {
-  const b = bytes(12);
-  const chars = Array.from(b, (x) => ID_ALPHABET[x & 31]!).join("");
-  return `KH-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`;
+export function generateKhatamId(int: (max: number) => number = (m) => randomInt(0, m)): string {
+  return `KH-${String(int(100_000_000)).padStart(8, "0")}`;
 }
 
 /** Legacy 6-digit IDs (v1). Only used by tests to simulate pre-existing journeys. */

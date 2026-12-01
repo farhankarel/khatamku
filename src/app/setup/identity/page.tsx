@@ -213,7 +213,7 @@ export default function IdentityStep() {
           <p className="text-text-muted">Khatam ID adalah kode acak milik perjalanan khatam kamu, dipakai untuk membuka tracker. Khatam ID asli dibuat setelah kamu menekan “Lanjutkan”. Jaga kerahasiaannya: siapa pun yang memilikinya bisa membuka tracker kamu.</p>
           <div className="my-4 rounded-2xl bg-surface-light p-4 text-center">
             <p className="text-xs font-bold uppercase tracking-wide text-brand-action">Contoh</p>
-            <p className="text-[clamp(1.2rem,6vw,1.6rem)] font-bold tracking-wide text-brand-action">KH-7QX4-M2PD-9TRB</p>
+            <p className="text-3xl font-bold tracking-wider text-brand-action">KH-48291736</p>
           </div>
           {plan && (
             <dl className="mb-4 grid grid-cols-3 gap-2 text-center text-sm">

@@ -166,7 +166,7 @@ export default function SuccessStep() {
             </p>
             <h2 id="id-card" className="sr-only">Khatam ID</h2>
             <div className="mt-2 flex items-center justify-center gap-2">
-              <p className="text-[clamp(1.1rem,6.2vw,1.75rem)] font-bold tracking-wide text-brand-action" data-testid="khatam-id">
+              <p className="text-3xl font-bold tracking-wider text-brand-action" data-testid="khatam-id">
                 {r.khatamId}
               </p>
               <button type="button" onClick={copyId} aria-label="Salin Khatam ID" className="grid size-11 place-items-center rounded-full hover:bg-white active:bg-brand/20">

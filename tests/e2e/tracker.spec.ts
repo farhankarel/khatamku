@@ -1,7 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
 
 const prisma = new PrismaClient({
   datasources: { db: { url: process.env.TEST_DATABASE_URL ?? "postgresql://khatamku:khatamku@localhost:5432/khatamku_test" } },
@@ -35,26 +33,6 @@ async function create(page: Page, over: Record<string, unknown> = {}): Promise<M
   });
   expect(res.status(), await res.text()).toBe(201);
   return { khatamId: (await res.json()).khatamId, email };
-}
-
-function readOtp(email: string): string {
-  const dir = path.join(process.cwd(), ".dev-emails");
-  const files = readdirSync(dir).sort().reverse();
-  for (const f of files) {
-    const t = readFileSync(path.join(dir, f), "utf8");
-    if (t.includes(`To: ${email}`) && t.includes("Kode verifikasi")) return /\n(\d{6})\n/.exec(t)![1]!;
-  }
-  throw new Error("OTP not found");
-}
-async function waitOtp(email: string): Promise<string> {
-  for (let i = 0; i < 40; i++) {
-    try {
-      return readOtp(email);
-    } catch {
-      await new Promise((r) => setTimeout(r, 250));
-    }
-  }
-  throw new Error("OTP email never written");
 }
 
 async function fakeSpeech(ctx: BrowserContext, mode: "ok" | "denied" | "silent" | "none", transcript = "") {
@@ -352,14 +330,14 @@ async function makeLegacy(khatamId: string): Promise<string> {
   throw new Error("could not allocate a legacy ID");
 }
 
-test("new device: the (random) Khatam ID alone opens the dashboard — no OTP step", async ({ page, browser }) => {
+test("new device: the Khatam ID alone opens the dashboard — no email/OTP step", async ({ page, browser }) => {
   const { khatamId } = await create(page);
-  expect(khatamId).toMatch(/^KH-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+  expect(khatamId).toMatch(/^KH-[0-9]{8}$/);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "x-forwarded-for": ip() } });
   const p = await ctx.newPage();
   await p.goto("/");
   expect((await p.request.get("/api/tracker/progress")).status()).toBe(401); // nothing before entering the ID
-  await p.getByPlaceholder("KH-XXXX-XXXX-XXXX").fill(khatamId.toLowerCase().replace(/-/g, " ")); // loose input is normalised
+  await p.getByPlaceholder("KH-00000000").fill(khatamId.toLowerCase().replace(/-/g, " ")); // loose input is normalised
   await p.getByRole("button", { name: "Masuk ke Tracker" }).click();
   await p.waitForURL("**/tracker");
   expect(p.url()).not.toContain("KH-");
@@ -376,68 +354,40 @@ test("a wrong ID is reported, repeated wrong IDs are rate limited, and a typo ne
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "x-forwarded-for": ip() } });
   const p = await ctx.newPage();
   await p.goto("/");
-  const wrong = khatamId.slice(0, -1) + (khatamId.endsWith("0") ? "1" : "0");
-  await p.getByPlaceholder("KH-XXXX-XXXX-XXXX").fill(wrong);
+  const wrong = khatamId.slice(0, -1) + (khatamId.endsWith("0") ? "1" : "0"); // one digit off
+  await p.getByPlaceholder("KH-00000000").fill(wrong);
   await p.getByRole("button", { name: "Masuk ke Tracker" }).click();
   await expect(p.getByText(/Khatam ID tidak ditemukan/)).toBeVisible();
   await expect(p).toHaveURL(/localhost:\d+\/$/);
   const origin = new URL(p.url()).origin;
   let last = 0;
   for (let i = 0; i < 9; i++) {
-    last = (await p.request.post("/api/tracker/access/request", { headers: { origin }, data: { khatamId: `KH-ZZZZ-ZZZZ-ZZZ${i}` } })).status();
+    last = (await p.request.post("/api/tracker/access/request", { headers: { origin }, data: { khatamId: `KH-0000000${i}` } })).status();
   }
   expect(last).toBe(429);
   expect((await p.request.get("/api/tracker/progress")).status()).toBe(401);
   await ctx.close();
 });
 
-test("legacy 6-digit IDs still need ID + registered email + OTP; wrong code and wrong email are generic", async ({ page, browser }) => {
-  const { khatamId, email } = await create(page);
+test("existing 6-digit IDs also open directly (no OTP, no email)", async ({ page, browser }) => {
+  const { khatamId } = await create(page);
   const legacy = await makeLegacy(khatamId);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "x-forwarded-for": ip() } });
   const p = await ctx.newPage();
   await p.goto("/");
-  await p.getByPlaceholder("KH-XXXX-XXXX-XXXX").fill(legacy.toLowerCase().replace(/-/g, " "));
+  await p.getByPlaceholder("KH-00000000").fill(legacy.toLowerCase().replace(/-/g, " "));
   await p.getByRole("button", { name: "Masuk ke Tracker" }).click();
-  await p.waitForURL("**/tracker/access");
-  expect(p.url()).not.toContain("KH-");
-  expect((await p.request.get("/api/tracker/progress")).status()).toBe(401); // a guessable ID is never enough
-
-  await p.getByLabel("Email Aktif").fill(email);
-  await p.getByRole("button", { name: "Kirim Kode" }).click();
-  await expect(p.getByText(/Jika data cocok, kode 6 digit/)).toBeVisible();
-  const code = await waitOtp(email);
-  const wrong = code === "000000" ? "000001" : "000000";
-  await p.getByLabel("Kode verifikasi").fill(wrong);
-  await p.getByRole("button", { name: "Verifikasi & Masuk" }).click();
-  await expect(p.getByRole("alert").filter({ hasText: /tidak valid atau sudah kedaluwarsa/ })).toBeVisible();
-  await p.getByLabel("Kode verifikasi").fill(code);
-  await p.getByRole("button", { name: "Verifikasi & Masuk" }).click();
   await p.waitForURL("**/tracker");
   await expect(p.getByText("107 / 6.236 ayat")).toBeVisible();
-
-  const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "x-forwarded-for": ip() } });
-  const p3 = await ctx3.newPage();
-  await p3.goto("/");
-  await p3.getByPlaceholder("KH-XXXX-XXXX-XXXX").fill(legacy);
-  await p3.getByRole("button", { name: "Masuk ke Tracker" }).click();
-  await p3.waitForURL("**/tracker/access");
-  await p3.getByLabel("Email Aktif").fill(`someone-else${uniq()}@example.com`);
-  await p3.getByRole("button", { name: "Kirim Kode" }).click();
-  await expect(p3.getByText(/Jika data cocok, kode 6 digit/)).toBeVisible();
-  await p3.getByLabel("Kode verifikasi").fill("123456");
-  await p3.getByRole("button", { name: "Verifikasi & Masuk" }).click();
-  await expect(p3.getByRole("alert").filter({ hasText: /tidak valid atau sudah kedaluwarsa/ })).toBeVisible();
-  expect((await p3.request.get("/api/tracker/progress")).status()).toBe(401);
+  expect((await p.request.get("/tracker/access")).status()).toBe(404); // the OTP screen no longer exists
   await ctx.close();
-  await ctx3.close();
 });
 
 test("remember-this-device is opt-in; landing prefills but never auto-submits; forget clears access", async ({ page, browser }) => {
   const { khatamId } = await create(page);
   // creation device: the server session authorises the ID => autofill, still needs a click
   await page.goto("/");
-  await expect(page.getByPlaceholder("KH-XXXX-XXXX-XXXX")).toHaveValue(khatamId);
+  await expect(page.getByPlaceholder("KH-00000000")).toHaveValue(khatamId);
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   await page.getByRole("button", { name: "Masuk ke Tracker" }).click();
   await page.waitForURL("**/tracker");
@@ -446,8 +396,8 @@ test("remember-this-device is opt-in; landing prefills but never auto-submits; f
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "x-forwarded-for": ip() } });
   const p = await ctx.newPage();
   await p.goto("/");
-  await expect(p.getByPlaceholder("KH-XXXX-XXXX-XXXX")).toHaveValue("");
-  await p.getByPlaceholder("KH-XXXX-XXXX-XXXX").fill(khatamId);
+  await expect(p.getByPlaceholder("KH-00000000")).toHaveValue("");
+  await p.getByPlaceholder("KH-00000000").fill(khatamId);
   await p.getByLabel("Ingat di perangkat ini").check();
   await p.getByRole("button", { name: "Masuk ke Tracker" }).click();
   await p.waitForURL("**/tracker");
@@ -457,10 +407,10 @@ test("remember-this-device is opt-in; landing prefills but never auto-submits; f
   expect(cookie.expires).toBeGreaterThan(Date.now() / 1000 + 25 * 86400); // ~30 days when the user opted in
 
   await p.goto("/");
-  await expect(p.getByPlaceholder("KH-XXXX-XXXX-XXXX")).toHaveValue(khatamId); // prefilled from the hint
+  await expect(p.getByPlaceholder("KH-00000000")).toHaveValue(khatamId); // prefilled from the hint
   await expect(p).toHaveURL(/localhost:\d+\/$/); // not auto-submitted
   await p.getByRole("button", { name: "Hapus histori perangkat" }).click();
-  await expect(p.getByPlaceholder("KH-XXXX-XXXX-XXXX")).toHaveValue("");
+  await expect(p.getByPlaceholder("KH-00000000")).toHaveValue("");
   expect(await p.evaluate(() => localStorage.getItem("khatamku:last-id"))).toBeNull();
   expect((await p.request.get("/api/tracker/progress")).status()).toBe(401);
   await ctx.close();
@@ -480,7 +430,7 @@ test("tracker header: logo goes home, back button is visible and sits below the 
 
 test("landing: invalid ID is rejected client-side", async ({ page }) => {
   await page.goto("/");
-  await page.getByPlaceholder("KH-XXXX-XXXX-XXXX").fill("abc");
+  await page.getByPlaceholder("KH-00000000").fill("abc");
   await page.getByRole("button", { name: "Masuk ke Tracker" }).click();
   await expect(page.getByText(/Format Khatam ID tidak valid/)).toBeVisible();
 });

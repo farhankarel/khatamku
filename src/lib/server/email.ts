@@ -11,8 +11,6 @@ export interface OutgoingEmail {
   text: string;
   /** Stable per outbox row so provider-side dedupe protects against double sends. */
   idempotencyKey: string;
-  /** Contains a secret (e.g. OTP). The dev adapter must not persist it in production mode. */
-  sensitive?: boolean;
 }
 
 export type SendResult =
@@ -72,11 +70,7 @@ export class DevProvider implements EmailProvider {
     const dir = path.join(process.cwd(), ".dev-emails");
     await mkdir(dir, { recursive: true });
     const file = path.join(dir, `${Date.now()}-${sha256(email.to).slice(0, 8)}.txt`);
-    // Never write secrets (OTP codes) to disk when running a production build.
-    // DEV_EMAIL_ALLOW_SECRETS=1 is a TEST-ONLY escape hatch (used by the e2e suite against `next start`).
-    const redact = email.sensitive && process.env.NODE_ENV === "production" && process.env.DEV_EMAIL_ALLOW_SECRETS !== "1";
-    const body = redact ? "[redacted: sensitive content]" : email.text;
-    await writeFile(file, `*** NOT SENT (development adapter) ***\nTo: ${email.to}\nSubject: ${email.subject}\n\n${body}`);
+    await writeFile(file, `*** NOT SENT (development adapter) ***\nTo: ${email.to}\nSubject: ${email.subject}\n\n${email.text}`);
     return { ok: true, messageId: null, sent: false };
   }
 }

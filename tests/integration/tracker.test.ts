@@ -3,11 +3,10 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/server/db";
 import { createJourney } from "@/lib/server/journey";
 import { createLog, latestReceipt, listLogs, getProgress, type LogInput } from "@/lib/server/tracker";
-import { requestAccess, verifyAccess, OTP_MAX_ATTEMPTS, GENERIC_VERIFY_ERROR } from "@/lib/server/access";
+import { loginWithId, MAX_ID_MISSES } from "@/lib/server/access";
 import { setEmailProviderForTests, type EmailProvider, type OutgoingEmail, type SendResult } from "@/lib/server/email";
 import { addCalendarDays, todayInJakarta } from "@/lib/khatam/dates";
-import { hmac } from "@/lib/server/crypto";
-import { generateLegacyKhatamId, KHATAM_ID_RE, LEGACY_ID_RE } from "@/lib/server/ids";
+import { generateKhatamId, generateLegacyKhatamId, KHATAM_ID_RE, LEGACY6_ID_RE } from "@/lib/server/ids";
 
 /** TEST DOUBLE — automated tests only. */
 class FakeProvider implements EmailProvider {
@@ -197,123 +196,56 @@ describe("history, isolation and receipts", () => {
   });
 });
 
-describe("passwordless OTP access", () => {
-  const sess = "sess-A";
-  const ip = () => `ip${Math.random()}`;
-  const codeFromMail = () => /\n(\d{6})\n/.exec(fake.sent.at(-1)!.text)![1]!;
-
-  it("matching ID+email: sends one OTP email; correct code verifies once", async () => {
-    const { journey, email } = await newJourney({ legacy: true });
-    const r = await requestAccess({ khatamId: journey.khatamId, email: email.toUpperCase(), sessionDigest: sess, ipDigest: ip() });
-    expect(r.status).toBe("CHALLENGE");
-    if (r.status !== "CHALLENGE") return;
-    await r.deliver!();
-    expect(fake.sent).toHaveLength(1);
-    expect(fake.sent[0]!.to).toBe(email);
-    expect(fake.sent[0]!.sensitive).toBe(true);
-    const code = codeFromMail();
-    const row = await db.accessChallenge.findUniqueOrThrow({ where: { id: r.challengeId } });
-    expect(JSON.stringify(row)).not.toContain(code); // only an HMAC is stored
-    await expect(verifyAccess({ challengeId: r.challengeId, code, sessionDigest: "other-browser", ipDigest: ip() })).rejects.toMatchObject({ status: 400 });
-    await expect(verifyAccess({ challengeId: r.challengeId, code, sessionDigest: sess, ipDigest: ip() })).resolves.toEqual({ journeyId: journey.id });
-    await expect(verifyAccess({ challengeId: r.challengeId, code, sessionDigest: sess, ipDigest: ip() })).rejects.toMatchObject({ message: GENERIC_VERIFY_ERROR });
-  });
-  it("mismatched email / unknown ID are indistinguishable and never send mail", async () => {
-    const { journey } = await newJourney({ legacy: true });
-    const real = await requestAccess({ khatamId: journey.khatamId, email: "someone-else@example.com", sessionDigest: "s1", ipDigest: ip() });
-    const unknown = await requestAccess({ khatamId: "KH-000-000", email: "x@example.com", sessionDigest: "s2", ipDigest: ip() });
-    for (const r of [real, unknown]) {
-      expect(r.status).toBe("CHALLENGE");
-      expect(r.status === "CHALLENGE" && r.deliver).toBeUndefined();
-      expect(r.status === "CHALLENGE" && [r.resendAfterSeconds, r.expiresInSeconds]).toEqual([60, 600]);
-    }
-    expect(fake.sent).toHaveLength(0);
-    if (real.status === "CHALLENGE") {
-      await expect(verifyAccess({ challengeId: real.challengeId, code: "123456", sessionDigest: "s1", ipDigest: ip() })).rejects.toMatchObject({ message: GENERIC_VERIFY_ERROR });
-    }
-  });
-  it("locks after max wrong attempts even if the right code follows", async () => {
-    const { journey, email } = await newJourney({ legacy: true });
-    const r = await requestAccess({ khatamId: journey.khatamId, email, sessionDigest: sess, ipDigest: ip() });
-    if (r.status !== "CHALLENGE") throw new Error("x");
-    await r.deliver!();
-    const good = codeFromMail();
-    const wrong = good === "000000" ? "000001" : "000000";
-    for (let i = 0; i < OTP_MAX_ATTEMPTS; i++) await expect(verifyAccess({ challengeId: r.challengeId, code: wrong, sessionDigest: sess, ipDigest: ip() })).rejects.toBeTruthy();
-    await expect(verifyAccess({ challengeId: r.challengeId, code: good, sessionDigest: sess, ipDigest: ip() })).rejects.toMatchObject({ message: GENERIC_VERIFY_ERROR });
-  });
-  it("expired code fails", async () => {
-    const { journey, email } = await newJourney({ legacy: true });
-    const r = await requestAccess({ khatamId: journey.khatamId, email, sessionDigest: sess, ipDigest: ip() });
-    if (r.status !== "CHALLENGE") throw new Error("x");
-    await r.deliver!();
-    await db.accessChallenge.update({ where: { id: r.challengeId }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    await expect(verifyAccess({ challengeId: r.challengeId, code: codeFromMail(), sessionDigest: sess, ipDigest: ip() })).rejects.toMatchObject({ status: 400 });
-  });
-  it("resend cooldown returns the same challenge without sending again; a new code replaces the old", async () => {
-    const { journey, email } = await newJourney({ legacy: true });
-    const a = await requestAccess({ khatamId: journey.khatamId, email, sessionDigest: sess, ipDigest: ip() });
-    const b = await requestAccess({ khatamId: journey.khatamId, email, sessionDigest: sess, ipDigest: ip() });
-    expect(a.status === "CHALLENGE" && b.status === "CHALLENGE" && a.challengeId === b.challengeId).toBe(true);
-    expect(b.status === "CHALLENGE" && b.deliver).toBeUndefined();
-    if (a.status !== "CHALLENGE") return;
-    await a.deliver!();
-    const old = codeFromMail();
-    await db.accessChallenge.update({ where: { id: a.challengeId }, data: { createdAt: new Date(Date.now() - 61_000) } });
-    const c = await requestAccess({ khatamId: journey.khatamId, email, sessionDigest: sess, ipDigest: ip() });
-    if (c.status !== "CHALLENGE") return;
-    expect(c.challengeId).not.toBe(a.challengeId);
-    await expect(verifyAccess({ challengeId: a.challengeId, code: old, sessionDigest: sess, ipDigest: ip() })).rejects.toBeTruthy(); // replaced
-  });
-  it("authorised session for the same ID skips OTP; a different ID never inherits it", async () => {
-    const a = await newJourney();
-    const b = await newJourney({ legacy: true });
-    expect(await requestAccess({ khatamId: a.journey.khatamId.toLowerCase().replace(/-/g, " "), sessionDigest: sess, ipDigest: ip(), authorizedKhatamId: a.journey.khatamId })).toEqual({ status: "AUTHORIZED" });
-    expect(await requestAccess({ khatamId: b.journey.khatamId, sessionDigest: sess, ipDigest: ip(), authorizedKhatamId: a.journey.khatamId })).toEqual({ status: "EMAIL_REQUIRED" });
-  });
-  it("validates ID format and rate limits per IP", async () => {
-    await expect(requestAccess({ khatamId: "12", sessionDigest: sess, ipDigest: ip() })).rejects.toMatchObject({ status: 400 });
-    const sameIp = "ip-fixed";
-    for (let i = 0; i < 5; i++) await requestAccess({ khatamId: "KH-111-111", email: `a${i}@example.com`, sessionDigest: `s${i}`, ipDigest: sameIp });
-    await expect(requestAccess({ khatamId: "KH-111-111", email: "z@example.com", sessionDigest: "s9", ipDigest: sameIp })).rejects.toMatchObject({ status: 429 });
-  });
-  it("HMAC helper binds code to the challenge (sanity)", () => {
-    expect(hmac("a")).not.toBe(hmac("b"));
-  });
-});
-
-describe("ID-only access for new random IDs (60-bit)", () => {
+describe("Khatam-ID-only access (no email / OTP)", () => {
   const ip = () => `ipid${Math.random()}`;
 
-  it("new journeys get an unguessable ID; a matching ID is granted without email or OTP", async () => {
+  it("a new journey gets a KH-######## ID, and that ID alone is granted", async () => {
     const { journey } = await newJourney();
     expect(journey.khatamId).toMatch(KHATAM_ID_RE);
-    expect(journey.khatamId).not.toMatch(LEGACY_ID_RE);
-    const r = await requestAccess({ khatamId: journey.khatamId.toLowerCase().replace(/-/g, " "), sessionDigest: "s", ipDigest: ip() });
+    const r = await loginWithId({ khatamId: journey.khatamId.toLowerCase().replace("-", " "), ipDigest: ip() });
     expect(r).toEqual({ status: "GRANTED", journeyId: journey.id });
-    expect(fake.sent).toHaveLength(0); // no OTP mail
-    expect(await db.accessChallenge.count()).toBe(0);
+    expect(fake.sent).toHaveLength(0); // nothing is emailed
   });
-  it("an unknown new-format ID is a 404 and burns the caller's miss budget; success does not", async () => {
+  it("existing IDs also open directly: 6-digit (v1) and 12-character (v3)", async () => {
+    const six = await newJourney({ legacy: true });
+    expect(six.journey.khatamId).toMatch(LEGACY6_ID_RE);
+    expect(await loginWithId({ khatamId: six.journey.khatamId, ipDigest: ip() })).toEqual({ status: "GRANTED", journeyId: six.journey.id });
+    expect(await loginWithId({ khatamId: six.journey.khatamId.replace(/\D/g, ""), ipDigest: ip() })).toMatchObject({ status: "GRANTED" }); // pasted digits
+
+    const v3 = await newJourney();
+    await db.khatamJourney.update({ where: { id: v3.journey.id }, data: { khatamId: "KH-7QX4-M2PD-9TRB" } });
+    expect(await loginWithId({ khatamId: "kh 7qx4 m2pd 9trb", ipDigest: ip() })).toEqual({ status: "GRANTED", journeyId: v3.journey.id });
+  });
+  it("an authorised session for the same ID short-circuits; a different ID does not inherit it", async () => {
+    const a = await newJourney();
+    const b = await newJourney();
+    expect(await loginWithId({ khatamId: a.journey.khatamId, ipDigest: ip(), authorizedKhatamId: a.journey.khatamId })).toEqual({ status: "AUTHORIZED" });
+    expect(await loginWithId({ khatamId: b.journey.khatamId, ipDigest: ip(), authorizedKhatamId: a.journey.khatamId })).toEqual({ status: "GRANTED", journeyId: b.journey.id });
+  });
+  it("rejects malformed IDs (400) and unknown IDs (404)", async () => {
+    await expect(loginWithId({ khatamId: "12", ipDigest: ip() })).rejects.toMatchObject({ status: 400, code: "BAD_ID" });
+    await expect(loginWithId({ khatamId: "KH-00000000", ipDigest: ip() })).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
+  });
+  it("brute force: wrong IDs lock the IP out (valid IDs too); valid logins never consume the budget", async () => {
     const { journey } = await newJourney();
     const sameIp = "ip-miss";
-    for (let i = 0; i < 8; i++) {
-      await expect(requestAccess({ khatamId: `KH-ZZZZ-ZZZZ-ZZZ${i}`, sessionDigest: "s", ipDigest: sameIp })).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
+    for (let i = 0; i < MAX_ID_MISSES; i++) {
+      await expect(loginWithId({ khatamId: `KH-0000000${i}`, ipDigest: sameIp })).rejects.toMatchObject({ status: 404 });
     }
-    await expect(requestAccess({ khatamId: "KH-ZZZZ-ZZZZ-ZZZZ", sessionDigest: "s", ipDigest: sameIp })).rejects.toMatchObject({ status: 429 });
-    // even a valid ID is refused while the IP is locked out (brute-force protection)
-    await expect(requestAccess({ khatamId: journey.khatamId, sessionDigest: "s", ipDigest: sameIp })).rejects.toMatchObject({ status: 429 });
-    // a different IP with valid IDs is unaffected, and valid logins never consume budget
-    for (let i = 0; i < 12; i++) await expect(requestAccess({ khatamId: journey.khatamId, sessionDigest: "s", ipDigest: "ip-ok" })).resolves.toMatchObject({ status: "GRANTED" });
+    await expect(loginWithId({ khatamId: "KH-00000009", ipDigest: sameIp })).rejects.toMatchObject({ status: 429 });
+    await expect(loginWithId({ khatamId: journey.khatamId, ipDigest: sameIp })).rejects.toMatchObject({ status: 429 });
+    for (let i = 0; i < 30; i++) await expect(loginWithId({ khatamId: journey.khatamId, ipDigest: "ip-ok" })).resolves.toMatchObject({ status: "GRANTED" });
   });
-  it("legacy 6-digit IDs never grant access by themselves", async () => {
-    const { journey } = await newJourney({ legacy: true });
-    expect(await requestAccess({ khatamId: journey.khatamId, sessionDigest: "s", ipDigest: ip() })).toEqual({ status: "EMAIL_REQUIRED" });
+  it("has a daily cap on top of the 15-minute window", async () => {
+    const day = "ip-day";
+    for (let w = 0; w < 5; w++) {
+      await db.rateLimit.deleteMany({ where: { key: `idlogin:miss:${day}` } }); // simulate the short window rolling over
+      for (let i = 0; i < MAX_ID_MISSES; i++) await expect(loginWithId({ khatamId: `KH-1000${w}00${i}`, ipDigest: day })).rejects.toMatchObject({ status: 404 });
+    }
+    await db.rateLimit.deleteMany({ where: { key: `idlogin:miss:${day}` } });
+    await expect(loginWithId({ khatamId: "KH-20000000", ipDigest: day })).rejects.toMatchObject({ status: 429 });
   });
-  it("collisions are not a concern: 2,000 new IDs are all distinct and well-formed", async () => {
-    const { generateKhatamId } = await import("@/lib/server/ids");
-    const ids = new Set(Array.from({ length: 2000 }, () => generateKhatamId()));
-    expect(ids.size).toBe(2000);
-    for (const id of ids) expect(id).toMatch(KHATAM_ID_RE);
+  it("2,000 generated IDs are all well-formed", () => {
+    for (let i = 0; i < 2000; i++) expect(generateKhatamId()).toMatch(KHATAM_ID_RE);
   });
 });

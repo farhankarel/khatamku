@@ -63,7 +63,7 @@ Jika kamu tidak membuat rencana ini, kamu dapat mengabaikan email ini.
 <p style="margin:0 0 8px;font-size:16px">Assalamu’alaikum, ${escapeHtml(d.displayName)}.</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">Alhamdulillah! Perjalanan khatam kamu sudah berhasil dibuat.</h1>
 <p style="margin:0 0 6px;font-size:14px;color:#4b5a4f">Khatam ID kamu</p>
-<p style="margin:0 0 24px;padding:14px;background:#EDF6EF;border-radius:12px;text-align:center;font-size:22px;font-weight:700;letter-spacing:1px;word-break:break-all;color:#28743A">${escapeHtml(d.khatamId)}</p>
+<p style="margin:0 0 24px;padding:14px;background:#EDF6EF;border-radius:12px;text-align:center;font-size:30px;font-weight:700;letter-spacing:2px;color:#28743A">${escapeHtml(d.khatamId)}</p>
 <h2 style="margin:0 0 8px;font-size:16px">Rencana Khatam</h2>
 <table role="presentation" width="100%" style="border-collapse:collapse;margin-bottom:20px">
 ${row("Tanggal mulai", start)}${row("Target khatam", target)}${row("Target harian", `${d.plan.versesPerDay} ayat/hari`)}${row("Estimasi selesai", `${d.plan.durationDays} hari`)}

@@ -67,7 +67,7 @@ test("date flow: calculation, persistence, success page, reload, other browser c
   await page.getByRole("button", { name: "Lanjutkan" }).click();
   await page.waitForURL("**/setup/success");
   const id = (await page.getByTestId("khatam-id").innerText()).trim();
-  expect(id).toMatch(/^KH-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+  expect(id).toMatch(/^KH-[0-9]{8}$/);
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByText("Hamba Allah").first()).toBeVisible();
   await expect(page.getByText(/email TIDAK dikirim sungguhan/)).toBeVisible(); // dev adapter is honest
@@ -119,7 +119,7 @@ test("identity: default name, custom name, invalid email blocked, explainer show
   await expect(submit).toBeDisabled();
   await expect(page.getByLabel("Nama (Opsional)")).toHaveValue("Hamba Allah");
   await page.getByRole("button", { name: "Apa itu Khatam ID?" }).click();
-  await expect(page.locator("dialog[open]")).toContainText("KH-7QX4-M2PD-9TRB");
+  await expect(page.locator("dialog[open]")).toContainText("KH-48291736");
   await expect(page.locator("dialog[open]")).toContainText("Contoh");
   await page.getByRole("button", { name: "Mengerti" }).click();
   await page.getByRole("switch").click();

@@ -6,7 +6,6 @@ import { ArrowRight, IdCard, Loader2 } from "lucide-react";
 import { ID_EXAMPLE, normalizeKhatamId } from "@/lib/khatam/id";
 
 const HINT_KEY = "khatamku:last-id"; // the ONLY thing kept in localStorage: an opt-in canonical ID (public reference)
-export const ACCESS_KEY = "khatamku:access"; // sessionStorage handoff to /tracker/access (never in the URL)
 
 export function readHint(): string | null {
   try {
@@ -87,17 +86,8 @@ export function TrackerEntry() {
         setError(data?.error?.message ?? "Terjadi gangguan. Coba lagi.");
         return;
       }
-      if (data.status === "AUTHORIZED") {
-        if (remember) writeHint(id);
-        router.push("/tracker");
-      } else {
-        try {
-          sessionStorage.setItem(ACCESS_KEY, JSON.stringify({ id, remember }));
-        } catch {
-          /* ignore */
-        }
-        router.push("/tracker/access");
-      }
+      if (remember) writeHint(id);
+      router.push("/tracker");
     } catch {
       setError("Koneksi bermasalah. Coba lagi.");
     } finally {

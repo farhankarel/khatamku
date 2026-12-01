@@ -1,61 +1,59 @@
 import { describe, expect, it } from "vitest";
-import { randomBytes } from "node:crypto";
-import { generateKhatamId, generateLegacyKhatamId, KHATAM_ID_RE, LEGACY_ID_RE } from "@/lib/server/ids";
-import { ID_ALPHABET, isLegacyId, normalizeKhatamId } from "@/lib/khatam/id";
+import { generateKhatamId, generateLegacyKhatamId, KHATAM_ID_RE, LEGACY6_ID_RE } from "@/lib/server/ids";
+import { ID_EXAMPLE, isValidKhatamId, normalizeKhatamId } from "@/lib/khatam/id";
 
-describe("Khatam ID generation", () => {
-  it("matches the new format and uses only the Crockford alphabet", () => {
-    for (let i = 0; i < 2000; i++) {
-      const id = generateKhatamId();
-      expect(id).toMatch(KHATAM_ID_RE);
-      expect(isLegacyId(id)).toBe(false);
+describe("Khatam ID generation (KH- + 8 digits)", () => {
+  it("always has the KH-######## shape", () => {
+    for (let i = 0; i < 5000; i++) expect(generateKhatamId()).toMatch(KHATAM_ID_RE);
+    expect(ID_EXAMPLE).toMatch(KHATAM_ID_RE);
+  });
+  it("keeps leading zeros and covers the full range", () => {
+    expect(generateKhatamId(() => 0)).toBe("KH-00000000");
+    expect(generateKhatamId(() => 7)).toBe("KH-00000007");
+    expect(generateKhatamId(() => 99_999_999)).toBe("KH-99999999");
+  });
+  it("asks the CSPRNG for the whole 10^8 range (not Math.random, not a smaller space)", () => {
+    let seen = -1;
+    generateKhatamId((max) => ((seen = max), 0));
+    expect(seen).toBe(100_000_000);
+  });
+  it("is uniform: every digit position is evenly distributed (no bias)", () => {
+    const N = 50_000;
+    const pos: number[][] = Array.from({ length: 8 }, () => Array(10).fill(0));
+    for (let i = 0; i < N; i++) {
+      const digits = generateKhatamId().slice(3);
+      for (let p = 0; p < 8; p++) pos[p]![Number(digits[p])]!++;
     }
-    expect(ID_ALPHABET).toHaveLength(32);
-    expect(new Set(ID_ALPHABET).size).toBe(32);
-    expect(ID_ALPHABET).not.toMatch(/[ILOU]/);
+    for (const counts of pos) for (const c of counts) expect(Math.abs(c - N / 10) / (N / 10)).toBeLessThan(0.06);
   });
-  it("is unique across a large sample (60 bits of entropy)", () => {
+  it("shows no obvious repetition in a modest sample", () => {
+    // 3,000 draws from 10^8: the chance of any duplicate is ~4%, so only assert it is rare.
     const seen = new Set<string>();
-    for (let i = 0; i < 100_000; i++) seen.add(generateKhatamId());
-    expect(seen.size).toBe(100_000);
-  });
-  it("is uniformly distributed (no biased characters)", () => {
-    const counts = new Map<string, number>();
-    const N = 40_000;
-    for (let i = 0; i < N; i++) for (const ch of generateKhatamId().replace(/KH|-/g, "")) counts.set(ch, (counts.get(ch) ?? 0) + 1);
-    const total = N * 12;
-    const expected = total / 32;
-    expect(counts.size).toBe(32);
-    for (const c of counts.values()) expect(Math.abs(c - expected) / expected).toBeLessThan(0.03);
-  });
-  it("draws from the CSPRNG (not Math.random) and maps bytes without bias", () => {
-    expect(generateKhatamId(() => new Uint8Array(12).fill(0))).toBe("KH-0000-0000-0000");
-    expect(generateKhatamId(() => new Uint8Array(12).fill(255))).toBe("KH-ZZZZ-ZZZZ-ZZZZ"); // 255 & 31 = 31 => 'Z'
-    expect(generateKhatamId(randomBytes)).toMatch(KHATAM_ID_RE);
+    for (let i = 0; i < 3000; i++) seen.add(generateKhatamId());
+    expect(3000 - seen.size).toBeLessThanOrEqual(3);
   });
   it("legacy generator keeps the 6-digit shape", () => {
-    expect(generateLegacyKhatamId()).toMatch(LEGACY_ID_RE);
+    expect(generateLegacyKhatamId()).toMatch(LEGACY6_ID_RE);
   });
 });
 
 describe("normalizeKhatamId", () => {
-  it("canonicalises the new format from loose input", () => {
+  it("canonicalises 8-digit IDs from loose input", () => {
+    for (const v of ["KH-12345678", "kh-12345678", " kh 1234 5678 ", "12345678", "KH12345678", "KH-1234-5678"]) expect(normalizeKhatamId(v)).toBe("KH-12345678");
+  });
+  it("keeps existing 6-digit and 12-character IDs working", () => {
+    for (const v of ["KH-123-456", "kh 123 456", "123456", "KH123456"]) expect(normalizeKhatamId(v)).toBe("KH-123-456");
     expect(normalizeKhatamId("kh-7qx4-m2pd-9trb")).toBe("KH-7QX4-M2PD-9TRB");
-    expect(normalizeKhatamId("  kh 7qx4 m2pd 9trb ")).toBe("KH-7QX4-M2PD-9TRB");
-    expect(normalizeKhatamId("7QX4M2PD9TRB")).toBe("KH-7QX4-M2PD-9TRB");
-    expect(normalizeKhatamId("KH7QX4M2PD9TRB")).toBe("KH-7QX4-M2PD-9TRB");
-  });
-  it("forgives Crockford look-alikes (O→0, I/L→1) and rejects U", () => {
     expect(normalizeKhatamId("KH-OOOO-IIII-LLLL")).toBe("KH-0000-1111-1111");
-    expect(normalizeKhatamId("KH-UUUU-0000-0000")).toBeNull();
   });
-  it("a 12-char ID that itself starts with KH is not mistaken for a prefix", () => {
-    expect(normalizeKhatamId("KH23-4567-89AB")).toBe("KH-KH23-4567-89AB");
+  it("rejects junk and wrong lengths", () => {
+    for (const v of ["", "abc", "KH-1234567", "KH-123456789", "1234567", "123456789", "KH-12-345", "KH-ABCD1234", "KH-UUUU-0000-0000"]) expect(normalizeKhatamId(v)).toBeNull();
   });
-  it("still accepts legacy 6-digit IDs in every pasted form", () => {
-    for (const v of ["KH-123-456", "kh 123 456", "123456", "123-456", "KH123456"]) expect(normalizeKhatamId(v)).toBe("KH-123-456");
-  });
-  it("rejects junk", () => {
-    for (const v of ["", "abc", "KH-12-345", "KH-7QX4-M2PD", "KH-7QX4-M2PD-9TRB-XXXX", "12345", "1234567"]) expect(normalizeKhatamId(v)).toBeNull();
+  it("isValidKhatamId accepts only canonical forms", () => {
+    expect(isValidKhatamId("KH-12345678")).toBe(true);
+    expect(isValidKhatamId("KH-123-456")).toBe(true);
+    expect(isValidKhatamId("KH-7QX4-M2PD-9TRB")).toBe(true);
+    expect(isValidKhatamId("kh-12345678")).toBe(false);
+    expect(isValidKhatamId("KH-1234-5678")).toBe(false);
   });
 });

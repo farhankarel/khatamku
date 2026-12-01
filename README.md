@@ -60,20 +60,19 @@ Covered: PRD fixtures (365 d/18, same-day, leap day, 10/15/20/30/50, 6236), inva
 | Quran metadata (114 surahs, 6,236 verses), positions, aliases | `src/lib/quran/*` |
 | Plan calculation on **remaining** verses; tracker snapshot (today read/remaining, quota, forecast) | `src/lib/khatam/calculations.ts`, `src/lib/khatam/tracker.ts` |
 | Voice: Web Speech adapter + deterministic Indonesian parser | `src/lib/voice/*` |
-| Sessions, OTP access, progress, logs (server) | `src/lib/server/{tracker-session,access,tracker}.ts`, `src/app/api/tracker/*` |
+| Sessions, Khatam-ID access, progress, logs (server) | `src/lib/server/{tracker-session,access,tracker}.ts`, `src/app/api/tracker/*` |
 | Tracker UI | `src/app/tracker/*`, `src/components/tracker/*` |
 | Migrations (additive only) | `prisma/migrations/*tracker_v2*`, `*tracker_session_receipt*` |
 
 **Backward compatibility.** Migrations only add columns/tables/an enum value. Existing journeys keep their IDs, emails, outbox rows and receipts and get `baselineVersesRead=0`, `versesRead=0`, `version=0`. `POST /api/khatam` without `startPosition` still works (defaults to `BEGINNING`). Verified against a database that already contained v1 journeys (same rows/IDs afterwards).
 
-**Access model (updated).** Khatam IDs are now **random 60-bit credentials**, `KH-XXXX-XXXX-XXXX` (12 Crockford-base32 characters straight from `crypto.randomBytes`, unbiased, unique-constrained, tested for uniformity/uniqueness). Because they cannot be guessed, **entering a new-format ID opens the tracker directly — no email/OTP step.** Brute force is blocked by a durable limit of 8 wrong IDs per IP per 15 minutes (valid IDs don’t consume it). Treat the ID like a secret: the success page, explainer and email tell users not to share it.
-
-**Legacy IDs.** Existing six-digit IDs (`KH-123-456`, ~20 bits) are never regenerated, but they are far too guessable to authorize anything alone, so they **still require ID + registered email + OTP**. New journeys never get a six-digit ID.
-
-**Other access rules** (unchanged):
-* Creating a journey issues a journey-scoped `HttpOnly` tracker session (cookie `kh_ts`, DB-stored digest only) — “Mulai Tracking” works even if the email never arrives.
-* Legacy-ID devices: ID + registered email → 6-digit OTP (HMAC-stored, 10 min, ≤5 attempts, single use, bound to the browser session, 60 s resend cooldown, durable rate limits). For legacy IDs the response is identical whether or not the ID/email matched (decoy challenge, no mail sent); the OTP email is sent after the response so latency matches too.
-* Landing autofill: the opt-in “Ingat di perangkat ini” stores **only the canonical ID** in `localStorage`; a valid server session can also prefill. Neither authenticates, and neither auto-submits. “Hapus histori perangkat” / “Keluar” revoke the session and clear the hint.
+**Access model (current).** A Khatam ID is a bearer credential: **entering a valid ID opens the tracker directly — there is no email or OTP step, for any ID.**
+* **Format:** new journeys get `KH-` + **8 random digits** (`crypto.randomInt`, uniform, ~26.6 bits, DB-unique with bounded collision retry). Existing IDs are never regenerated and keep working: v1 six-digit `KH-123-456` and the short-lived v3 `KH-XXXX-XXXX-XXXX`.
+* **Brute-force limits** (durable, PostgreSQL): wrong IDs are counted per IP — 8 per 15 minutes and 40 per 24 hours — and the lock-out applies to valid IDs too; successful logins never consume it. Unknown IDs return a plain “tidak ditemukan”.
+* **Residual risk (be aware):** 10^8 values (and only 10^6 for v1 IDs) cannot stop a distributed attacker who rotates many IPs from eventually landing on *some* account (harvesting), and anyone who learns an ID — from a shared screenshot or inbox — can open that tracker. The tracker exposes the display name, reading position/history and lets the holder log readings; it never exposes the email. The UI/email tell users to keep the ID private. If this matters for launch, options are longer IDs, a CAPTCHA/WAF in front of `/api/tracker/access/request`, or re-enabling the email step for legacy IDs.
+* Creating a journey issues a journey-scoped `HttpOnly` session (cookie `kh_ts`, only a digest is stored; session-only by default, 30 days with “Ingat di perangkat ini”). “Mulai Tracking” therefore works even if the email never arrives.
+* Landing autofill: opt-in “Ingat di perangkat ini” stores **only the canonical ID** in `localStorage`; a valid server session can also prefill. Neither auto-submits. “Hapus histori perangkat” / “Keluar” revoke the session and clear the hint.
+* The earlier OTP flow (and `/tracker/access`) was **removed**. The `AccessChallenge` table is left in the schema, unused (migrations stay additive-only); drop it in a later migration if you like.
 
 **Logging.** `POST /api/tracker/logs` derives the journey from the session (never from the client), locks the journey row, recomputes everything server-side, and writes the log + new position + version in one transaction. Same key+payload → replay; changed payload → 409; stale `expectedVersion` → 409 with fresh state; same position → `NO_CHANGE`; earlier → 409; jumps > 300 ayat and pre-start entries need explicit confirmation flags. Completion happens exactly at An-Nas 6 (`completedAt` set once). Voice never writes: it only fills the editable fields.
 
@@ -81,17 +80,16 @@ Covered: PRD fixtures (365 d/18, same-day, leap day, 10/15/20/30/50, 6236), inva
 
 ### Known deviations / assumptions (v2)
 
-* **OTP secret:** the PRD lists `OTP_HMAC_SECRET`; codes are HMAC’d with `SESSION_SECRET` (domain-separated) to avoid another secret. OTP mail is sent inline (via `after()`), not queued, so no encrypted OTP outbox is needed. Failure to send an OTP is deliberately invisible to the caller (anti-enumeration); users can request a new code.
+* **Access vs PRD v2:** by product decision the PRD’s passwordless-OTP access was replaced by ID-only access (see “Access model”); `OTP_HMAC_SECRET` is therefore not used.
 * **Metadata source:** verse counts were transcribed to match the Tanzil/Hafs convention and are verified by tests (114 consecutive IDs, known per-surah counts, sum 6,236, PRD fixtures). `tanzil.net` was not fetched during build (no network) — re-verify against the official file and confirm its CC-BY attribution before launch. Arabic surah names are omitted (optional in the PRD).
-* **Dev OTP:** with `EMAIL_PROVIDER=dev` the OTP is written to `.dev-emails/` (marked NOT SENT) so you can sign in locally. In a production build it is redacted unless the **test-only** `DEV_EMAIL_ALLOW_SECRETS=1` is set (used by the e2e suite).
 * “Perkiraan selesai” (forecast) follows the PRD’s planning assumption (quota met each day); it is not a prediction.
 
 ### v2 verification status
 
-Run on this branch (see “Tests” for commands): typecheck, lint, 81 unit tests, 41 integration tests (real PostgreSQL), 36 Playwright tests, production build — all passing at the time of writing.
+Run on this branch (see “Tests” for commands): typecheck, lint, unit, integration (real PostgreSQL), Playwright and production build — see the latest commit message / CI output for current counts.
 
 **Not verified / blocked (needs you):**
-1. **Real OTP + ID email delivery** to an authorized inbox with a verified sender domain (only the Resend adapter path was smoke-tested earlier with the shared test sender).
+1. **Real ID email delivery** to an authorized inbox with a verified sender domain (only the Resend adapter path was smoke-tested earlier with the shared test sender).
 2. **Real microphone** on supported devices/browsers. Automated tests inject a fake `SpeechRecognition`; they prove the parser/adapter/fallbacks, **not** real speech recognition accuracy. Test on at least Chrome Android and Safari iOS before release and record the results.
 3. Metadata re-verification against the official Tanzil file, retention/deletion policy, real footer URLs (unchanged from v1).
 

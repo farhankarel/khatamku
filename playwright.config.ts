@@ -23,7 +23,6 @@ export default defineConfig({
     env: {
       DATABASE_URL: TEST_DB,
       EMAIL_PROVIDER: "dev",
-      DEV_EMAIL_ALLOW_SECRETS: "1", // test-only: lets the dev adapter write OTP codes so e2e can read them
       SESSION_SECRET: "e2e-secret-e2e-secret-e2e-secret-1",
       CRON_SECRET: "e2e-cron",
       APP_URL: `http://localhost:${PORT}`,
