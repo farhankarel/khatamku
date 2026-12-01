@@ -6,7 +6,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Khatamku — Khatam Qur’an adalah perjalanan, bukan perlombaan",
   description: "Khatam Qur’an tracker yang membantu kamu merencanakan perjalanan khatam sesuai kemampuanmu.",
-  icons: { icon: "/brand/logo.png" },
+  // Icons come from the file conventions: app/favicon.ico, app/icon.png, app/apple-icon.png and app/manifest.ts
+  appleWebApp: { capable: true, title: "Khatamku", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
