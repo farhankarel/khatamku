@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEFAULT_DISPLAY_NAME, MAX_NAME_LENGTH, TOTAL_VERSES } from "./constants";
+import { isValidPosition, globalIndex } from "../quran/position";
 import { isValidIsoDate, maxSupportedDate, todayInJakarta, calendarDayDifference } from "./dates";
 
 export const isoDate = z.string().refine(isValidIsoDate, "Tanggal tidak valid.");
@@ -18,7 +19,26 @@ export const versesPerDaySchema = z
   .min(1, "Minimal 1 ayat per hari.")
   .max(TOTAL_VERSES, `Maksimal ${TOTAL_VERSES.toLocaleString("id-ID")} ayat per hari.`);
 
+export const startPositionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("BEGINNING") }).strict(),
+  z
+    .object({ type: z.literal("RESUME"), surahNumber: z.number().int(), ayahNumber: z.number().int() })
+    .strict()
+    .refine((v) => isValidPosition(v.surahNumber, v.ayahNumber), { message: "Surat atau ayat tidak valid.", path: ["ayahNumber"] })
+    .refine((v) => !isValidPosition(v.surahNumber, v.ayahNumber) || globalIndex(v.surahNumber, v.ayahNumber) < TOTAL_VERSES, {
+      message: "Bacaan ini sudah selesai. Untuk perjalanan baru, pilih mulai dari awal atau ubah posisi terakhir.",
+      path: ["ayahNumber"],
+    }),
+]);
+export type StartPosition = z.infer<typeof startPositionSchema>;
+
+/** Verses already read for a start position (0 for BEGINNING). */
+export function baselineOf(p: StartPosition): number {
+  return p.type === "BEGINNING" ? 0 : globalIndex(p.surahNumber, p.ayahNumber);
+}
+
 const identity = {
+  startPosition: startPositionSchema.default({ type: "BEGINNING" }),
   useCustomName: z.boolean(),
   displayName: z.string().optional(),
   email: emailSchema,
@@ -54,7 +74,9 @@ export const createJourneySchema = z
     }
   });
 
-export type CreateJourneyInput = z.infer<typeof createJourneySchema>;
+/** Input shape: `startPosition` may be omitted by legacy (v1) clients and defaults to BEGINNING. */
+export type CreateJourneyInput = z.input<typeof createJourneySchema>;
+export const BEGINNING: StartPosition = { type: "BEGINNING" };
 
 export function resolveDisplayName(input: { useCustomName: boolean; displayName?: string }): {
   displayName: string;

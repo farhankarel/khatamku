@@ -19,7 +19,7 @@ const SHORTCUTS = [
 
 export default function DateStep() {
   const router = useRouter();
-  const { ready, draft, plan, patchDraft } = useSetup();
+  const { ready, draft, basePlan: plan, patchDraft } = useSetup();
   const [picker, setPicker] = useState<"start" | "end" | null>(null);
   const [hint, setHint] = useState("");
   const today = useMemo(() => todayInJakarta(), []);
@@ -51,10 +51,11 @@ export default function DateStep() {
   return (
     <SetupShell
       step={2}
+      backHref="/setup"
       title="Atur tanggal khatam"
       action={
-        <Button disabled={!plan} onClick={() => router.push("/setup/identity")}>
-          Mulai Perjalanan Khatam
+        <Button disabled={!plan} onClick={() => router.push("/setup/resume")}>
+          Lanjutkan
         </Button>
       }
     >

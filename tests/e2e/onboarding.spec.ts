@@ -30,7 +30,9 @@ async function dateFlow(page: Page, email: string) {
   await page.getByRole("button", { name: /Lanjut Atur Tanggal/ }).click();
   await pickDate(page, /Tanggal Mulai/);
   await page.getByRole("button", { name: "1 Tahun" }).click();
-  await page.getByRole("button", { name: /Mulai Perjalanan Khatam/ }).click();
+  await page.getByRole("button", { name: "Lanjutkan" }).click(); // step 2 -> step 3
+  await expect(page.getByText("Langkah 3 dari 3")).toBeVisible();
+  await page.getByRole("button", { name: "Lanjutkan" }).click(); // default: mulai dari awal
   await page.getByLabel("Email Aktif").fill(email);
 }
 
@@ -50,11 +52,13 @@ test("mode cards: CTA disabled until selected, labels per mode, redirects when m
   await page.getByText("Tanggal Khatam").click();
   await expect(cta).toHaveText(/Lanjut Atur Tanggal/);
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
-  await page.goto("/setup/date"); // fresh load without mode in the draft? draft persists in sessionStorage
+  await page.goto("/setup/date"); // draft persists in sessionStorage
   await expect(page).toHaveURL(/setup\/date/);
   await page.evaluate(() => sessionStorage.clear());
-  await page.goto("/setup/identity");
-  await expect(page).toHaveURL(/\/setup$/);
+  for (const path of ["/setup/identity", "/setup/resume", "/setup/date", "/setup/daily"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/setup$/); // missing/invalid draft redirects safely
+  }
 });
 
 test("date flow: calculation, persistence, success page, reload, other browser cannot read", async ({ page, browser }) => {
@@ -67,7 +71,7 @@ test("date flow: calculation, persistence, success page, reload, other browser c
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByText("Hamba Allah").first()).toBeVisible();
   await expect(page.getByText(/email TIDAK dikirim sungguhan/)).toBeVisible(); // dev adapter is honest
-  await expect(page.getByRole("button", { name: "Mulai Tracking" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Mulai Tracking" })).toBeVisible(); // enabled: opens the tracker
 
   const row = await prisma.khatamJourney.findUniqueOrThrow({ where: { khatamId: id }, include: { outbox: true } });
   expect(row.email).toBe(email);
@@ -92,7 +96,7 @@ test("daily flow: presets, custom validation, estimate", async ({ page }) => {
   await page.goto("/setup");
   await page.getByText("Bacaan Harian").click();
   await page.getByRole("button", { name: /Lanjut Atur Target Bacaan/ }).click();
-  const start = page.getByRole("button", { name: /Mulai Perjalanan Khatam/ });
+  const start = page.getByRole("button", { name: "Lanjutkan" });
   await expect(start).toBeDisabled();
   await page.getByRole("radio", { name: /15 Ayat/ }).click();
   await expect(page.getByText(/khatam dalam 416 hari/)).toBeVisible();

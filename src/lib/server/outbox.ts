@@ -1,3 +1,4 @@
+import { formatPosition } from "@/lib/quran/position";
 import { renderKhatamEmail } from "@/emails/khatam-id";
 import { db } from "./db";
 import { env } from "./env";
@@ -46,6 +47,8 @@ export async function attemptSend(outboxId: string, opts: { manual?: boolean } =
       durationDays: j.durationDays,
     },
     homeUrl: env.appUrl,
+    baselineLabel: j.baselineSurah && j.baselineAyah ? formatPosition({ surahNumber: j.baselineSurah, ayahNumber: j.baselineAyah }) : null,
+    initialRemaining: j.totalVerses - j.baselineVersesRead,
   });
 
   let result;

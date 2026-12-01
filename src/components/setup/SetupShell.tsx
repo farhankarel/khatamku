@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 
 /** Dark onboarding column: logo, optional progress, scrolling content, sticky bottom action. */
@@ -8,8 +10,10 @@ export function SetupShell({
   children,
   action,
   titleId = "page-title",
+  backHref,
 }: {
-  step?: 1 | 2;
+  step?: 1 | 2 | 3;
+  backHref?: string;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   children: React.ReactNode;
@@ -25,17 +29,24 @@ export function SetupShell({
       </header>
       <main id="main" className="relative flex flex-1 flex-col px-6 pb-6 pt-6">
         {step && (
-          <div className="mb-10 mt-2 text-center">
-            <p className="text-base">Langkah {step} dari 2</p>
+          <div className="mb-10 mt-2">
+            <div className="relative text-center">
+              {backHref && (
+                <Link href={backHref} aria-label="Kembali" className="absolute left-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full hover:bg-white/10">
+                  <ArrowLeft aria-hidden className="size-5" />
+                </Link>
+              )}
+              <p className="text-base">Langkah {step} dari 3</p>
+            </div>
             <div
               role="progressbar"
               aria-valuemin={0}
-              aria-valuemax={2}
+              aria-valuemax={3}
               aria-valuenow={step}
-              aria-label={`Langkah ${step} dari 2`}
+              aria-label={`Langkah ${step} dari 3`}
               className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/25"
             >
-              <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: step === 1 ? "50%" : "100%" }} />
+              <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${(step / 3) * 100}%` }} />
             </div>
           </div>
         )}

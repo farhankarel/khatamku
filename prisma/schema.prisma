@@ -15,6 +15,12 @@ enum JourneyMode {
 enum JourneyStatus {
   PLANNED
   ACTIVE
+  COMPLETED
+}
+
+enum ReadingSource {
+  MANUAL
+  VOICE
 }
 
 enum EmailStatus {
@@ -38,13 +44,27 @@ model KhatamJourney {
   totalVerses Int
   versesPerDay Int
   durationDays Int
+  /// Setup baseline (verses already read when the plan was made). Immutable.
+  baselineVersesRead Int    @default(0)
+  baselineSurah      Int?
+  baselineAyah       Int?
+  /// Current canonical position: number of completed verses (0..6236).
   versesRead  Int           @default(0)
+  lastReadSurah      Int?
+  lastReadAyah       Int?
+  metadataVersion    String @default("tanzil-hafs-6236-v1")
+  /// Optimistic-concurrency version, incremented on every persisted log.
+  version            Int    @default(0)
+  completedAt        DateTime?
   status      JourneyStatus
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  receipt CreationReceipt?
-  outbox  EmailOutbox[]
+  receipt    CreationReceipt?
+  outbox     EmailOutbox[]
+  logs       ReadingLog[]
+  sessions   TrackerSession[]
+  challenges AccessChallenge[]
 }
 
 model CreationReceipt {
@@ -96,4 +116,60 @@ model RateLimit {
   key         String   @id
   windowStart DateTime
   count       Int
+}
+
+model ReadingLog {
+  id                  String        @id @default(uuid()) @db.Uuid
+  journeyId           String        @db.Uuid
+  previousGlobalIndex Int
+  newGlobalIndex      Int
+  surahNumber         Int
+  ayahNumber          Int
+  deltaVerses         Int
+  source              ReadingSource
+  recordedAt          DateTime      @default(now())
+  /// Jakarta calendar date of the entry.
+  readingDate         DateTime      @db.Date
+  requestKeyDigest    String
+  payloadDigest       String
+  resultingVersion    Int
+
+  journey KhatamJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@unique([journeyId, requestKeyDigest])
+  @@index([journeyId, recordedAt, id])
+  @@index([journeyId, readingDate])
+}
+
+model TrackerSession {
+  id          String    @id @default(uuid()) @db.Uuid
+  journeyId   String    @db.Uuid
+  tokenDigest String    @unique
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastUsedAt  DateTime  @default(now())
+  /// The reading log this browser session last committed (backs /tracker/log/success).
+  lastLogId   String?   @db.Uuid
+
+  journey KhatamJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@index([journeyId])
+}
+
+/// Passwordless access challenge. journeyId is NULL for "decoy" challenges so that responses are
+/// indistinguishable whether or not the ID/email matched.
+model AccessChallenge {
+  id            String    @id @default(uuid()) @db.Uuid
+  journeyId     String?   @db.Uuid
+  sessionDigest String
+  codeHmac      String?
+  expiresAt     DateTime
+  attemptCount  Int       @default(0)
+  consumedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  journey KhatamJourney? @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@index([sessionDigest, createdAt])
 }

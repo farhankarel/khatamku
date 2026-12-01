@@ -4,11 +4,15 @@ import { TOTAL_VERSES } from "@/lib/khatam/constants";
 import { todayInJakarta, calendarDayDifference } from "@/lib/khatam/dates";
 import type { JourneySummary, PlanResult, ReceiptSummary } from "@/lib/khatam/types";
 import {
+  baselineOf,
+  BEGINNING,
   resolveDisplayName,
   validateDateRange,
   DATE_RANGE_MESSAGES,
   type CreateJourneyInput,
 } from "@/lib/khatam/validation";
+import { METADATA_VERSION } from "@/lib/quran/metadata";
+import { fromGlobalIndex } from "@/lib/quran/position";
 import { canonicalJson, hmac, sha256 } from "./crypto";
 import { db } from "./db";
 import { generateKhatamId } from "./ids";
@@ -32,12 +36,16 @@ export class ApiError extends Error {
 
 /** Server-side recomputation: never trusts client totals. */
 export function computePlan(input: CreateJourneyInput, today = todayInJakarta()): PlanResult {
+  const baseline = baselineOf(input.startPosition ?? BEGINNING);
+  if (baseline >= TOTAL_VERSES) {
+    throw new ApiError(400, "VALIDATION", "Bacaan ini sudah selesai. Untuk perjalanan baru, pilih mulai dari awal atau ubah posisi terakhir.", { fields: { startPosition: "Bacaan ini sudah selesai." } });
+  }
   if (input.mode === "DATE") {
     const err = validateDateRange(input.startDate, input.targetDate, today);
     if (err) throw new ApiError(400, "VALIDATION", DATE_RANGE_MESSAGES[err], { fields: { [err.startsWith("START") ? "startDate" : "targetDate"]: DATE_RANGE_MESSAGES[err] } });
-    return calculateDatePlan(input.startDate, input.targetDate);
+    return calculateDatePlan(input.startDate, input.targetDate, baseline);
   }
-  return calculateDailyPlan(today, input.versesPerDay);
+  return calculateDailyPlan(today, input.versesPerDay, baseline);
 }
 
 function d(iso: string) {
@@ -50,7 +58,10 @@ type Full = KhatamJourney & { outbox: EmailOutbox[] };
 export function planFromJourney(j: KhatamJourney): PlanResult {
   const start = iso(j.startDate);
   const target = iso(j.targetDate);
-  return j.mode === "DATE" ? calculateDatePlan(start, target) : calculateDailyPlan(start, j.versesPerDay);
+  // The ORIGINAL plan (immutable): computed from the setup baseline, never from current progress.
+  return j.mode === "DATE"
+    ? calculateDatePlan(start, target, j.baselineVersesRead)
+    : calculateDailyPlan(start, j.versesPerDay, j.baselineVersesRead);
 }
 
 export function summarize(j: Full): JourneySummary {
@@ -59,6 +70,7 @@ export function summarize(j: Full): JourneySummary {
     khatamId: j.khatamId,
     displayName: j.displayName,
     plan: planFromJourney(j),
+    baselinePosition: j.baselineSurah && j.baselineAyah ? { surahNumber: j.baselineSurah, ayahNumber: j.baselineAyah } : null,
     emailStatus: ob?.status ?? "PENDING",
     emailNotSent: ob?.lastErrorCode === DEV_NOT_SENT || !getEmailProvider().delivers,
   };
@@ -111,7 +123,9 @@ async function replay(client: Prisma.TransactionClient | typeof db, keyDigest: s
   return r.journey;
 }
 
-export async function createJourney(args: CreateArgs): Promise<{ journey: Full; created: boolean }> {
+export async function createJourney(rawArgs: CreateArgs): Promise<{ journey: Full; created: boolean }> {
+  // Legacy payloads omit startPosition: normalise so the idempotency digest is stable.
+  const args = { ...rawArgs, input: { ...rawArgs.input, startPosition: rawArgs.input.startPosition ?? BEGINNING } };
   const keyDigest = sha256(`idem:${args.idempotencyKey}`);
   const payloadDigest = sha256(canonicalJson(args.input));
   const email = args.input.email.trim().toLowerCase();
@@ -148,6 +162,13 @@ export async function createJourney(args: CreateArgs): Promise<{ journey: Full; 
             totalVerses: TOTAL_VERSES,
             versesPerDay: plan.versesPerDay,
             durationDays: plan.durationDays,
+            baselineVersesRead: plan.baselineVersesRead,
+            baselineSurah: args.input.startPosition.type === "RESUME" ? args.input.startPosition.surahNumber : null,
+            baselineAyah: args.input.startPosition.type === "RESUME" ? args.input.startPosition.ayahNumber : null,
+            versesRead: plan.baselineVersesRead,
+            lastReadSurah: fromGlobalIndex(plan.baselineVersesRead)?.surahNumber ?? null,
+            lastReadAyah: fromGlobalIndex(plan.baselineVersesRead)?.ayahNumber ?? null,
+            metadataVersion: METADATA_VERSION,
             status,
           },
         });

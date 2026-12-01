@@ -26,13 +26,14 @@ export default function IdentityStep() {
   useEffect(() => {
     if (!ready || done.current) return;
     if (!draft.mode) router.replace("/setup");
+    else if (!draft.startPosition) router.replace(draft.mode === "DATE" || draft.mode === "DAILY" ? "/setup/resume" : "/setup");
     else if (!plan) router.replace(draft.mode === "DATE" ? "/setup/date" : "/setup/daily");
-  }, [ready, draft.mode, plan, router]);
+  }, [ready, draft.mode, draft.startPosition, plan, router]);
 
   const emailResult = emailSchema.safeParse(identity.email);
   const emailError = !emailResult.success ? (identity.email.trim() === "" ? "Email wajib diisi." : "Format email tidak valid.") : "";
   const nameTooLong = identity.useCustomName && [...identity.displayName.trim()].length > MAX_NAME_LENGTH;
-  const canSubmit = !!plan && emailResult.success && !nameTooLong && !pending;
+  const canSubmit = !!plan && !!draft.startPosition && emailResult.success && !nameTooLong && !pending;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -44,6 +45,7 @@ export default function IdentityStep() {
 
     const body: Record<string, unknown> = {
       mode: draft.mode,
+      startPosition: draft.startPosition,
       useCustomName: identity.useCustomName,
       email: emailResult.data,
       ...(identity.useCustomName && identity.displayName.trim() ? { displayName: identity.displayName.trim() } : {}),

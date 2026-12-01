@@ -39,6 +39,8 @@ beforeEach(async () => {
   await db.khatamJourney.deleteMany();
   await db.rateLimit.deleteMany();
   await db.emailEvent.deleteMany();
+  await db.accessChallenge.deleteMany();
+  await db.trackerSession.deleteMany();
   fake = new FakeProvider();
   setEmailProviderForTests(fake);
 });

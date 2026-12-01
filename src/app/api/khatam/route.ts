@@ -4,6 +4,7 @@ import { attemptSend } from "@/lib/server/outbox";
 import { db } from "@/lib/server/db";
 import { clientIpDigest, isSameOrigin, json, problem, readJson } from "@/lib/server/http";
 import { getSessionDigest } from "@/lib/server/session";
+import { issueTrackerSession } from "@/lib/server/tracker-session";
 
 export const runtime = "nodejs";
 
@@ -42,6 +43,10 @@ export async function POST(req: Request) {
       input: parsed.data,
       ipDigest: clientIpDigest(req),
     });
+
+    // Journey is committed: grant this browser a journey-scoped tracker session, so
+    // "Mulai Tracking" works regardless of email delivery.
+    await issueTrackerSession(journey.id);
 
     // Journey + outbox are committed. Attempt delivery; failures never undo the journey.
     const ob = journey.outbox[0];

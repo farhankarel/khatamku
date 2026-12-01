@@ -1,6 +1,6 @@
-# Khatamku — MVP 01: Khatam Journey Setup
+# Khatamku — MVP v2: Journey Setup + Tracker
 
-Responsive web app (Bahasa Indonesia) for planning a Qur’an khatam: choose a mode (target date or daily verses), see the calculation, enter a display name + email, and receive a unique **Khatam ID** that is persisted and emailed. No accounts or passwords. Scope is defined in [`PRD.md`](./PRD.md); Phase 02 (tracking, dashboard, login) is intentionally **not** built.
+Responsive web app (Bahasa Indonesia) for planning a Qur’an khatam: choose a mode (target date or daily verses), see the calculation, enter a display name + email, and receive a unique **Khatam ID** that is persisted and emailed. No accounts or passwords. Scope is defined in [`PRD.md`](./PRD.md) (v2.0): resume-from-bookmark setup, passwordless tracker access, manual + voice reading log, history/progress and completion.
 
 Stack: Next.js 16 (App Router) · TypeScript strict · Tailwind CSS 4 · Prisma 6 + PostgreSQL · Zod · Resend (transactional email) · Vitest · Playwright. Font: **Figtree** (self-hosted via `@fontsource-variable/figtree`).
 
@@ -41,7 +41,7 @@ Secrets are server-only and never exposed to the client bundle. `.env*` is git-i
 ```bash
 npm run typecheck
 npm run lint
-npm test                     # unit: calculation fixtures, validation, dates (no DB)
+npm test                     # unit: calculations, Quran metadata/positions, voice parser, tracker math, validation (no DB)
 npm run test:integration     # against TEST_DATABASE_URL (default …/khatamku_test); runs migrations first
 npm run build
 PW_CHROMIUM_PATH=… npm run test:e2e   # needs a build first; starts `next start` on :3100 against the test DB
@@ -50,6 +50,46 @@ PW_CHROMIUM_PATH=… npm run test:e2e   # needs a build first; starts `next star
 `PW_CHROMIUM_PATH` is only needed when the preinstalled browser doesn’t match the Playwright version (otherwise run `npx playwright install chromium`). The integration tests use a **fake email provider that exists only in tests**.
 
 Covered: PRD fixtures (365 d/18, same-day, leap day, 10/15/20/30/50, 6236), invalid inputs, server recomputation/tamper rejection, atomic journey+receipt+outbox, ID format and collision retry, concurrent same-key requests → exactly one journey and outbox, changed payload / other session → 409, rate limits, receipt authorization/expiry, outbox claim concurrency, automatic retry schedule, manual retry (cooldown, same row, no resend after ACCEPTED), BOUNCED not retryable, webhook signature + dedupe + no downgrade, dev adapter honesty, both UI flows, failure/retry UI, double-submit, overflow at 320/360/390/430/768/1440 px.
+
+## v2 — what changed (PRD 2.0)
+
+**Flow:** Landing (+ Khatam ID entry) → mode → step 2 (date / daily) → **step 3 (new): start from beginning or resume** → identity → success → tracker.
+
+| Area | Where |
+|---|---|
+| Quran metadata (114 surahs, 6,236 verses), positions, aliases | `src/lib/quran/*` |
+| Plan calculation on **remaining** verses; tracker snapshot (today read/remaining, quota, forecast) | `src/lib/khatam/calculations.ts`, `src/lib/khatam/tracker.ts` |
+| Voice: Web Speech adapter + deterministic Indonesian parser | `src/lib/voice/*` |
+| Sessions, OTP access, progress, logs (server) | `src/lib/server/{tracker-session,access,tracker}.ts`, `src/app/api/tracker/*` |
+| Tracker UI | `src/app/tracker/*`, `src/components/tracker/*` |
+| Migrations (additive only) | `prisma/migrations/*tracker_v2*`, `*tracker_session_receipt*` |
+
+**Backward compatibility.** Migrations only add columns/tables/an enum value. Existing journeys keep their IDs, emails, outbox rows and receipts and get `baselineVersesRead=0`, `versesRead=0`, `version=0`. `POST /api/khatam` without `startPosition` still works (defaults to `BEGINNING`). Verified against a database that already contained v1 journeys (same rows/IDs afterwards).
+
+**Access model.** The six-digit Khatam ID is a public reference and **never** authorizes anything.
+* Creating a journey issues a journey-scoped `HttpOnly` tracker session (cookie `kh_ts`, DB-stored digest only) — “Mulai Tracking” works even if the email never arrives.
+* New/expired device: ID + registered email → 6-digit OTP (HMAC-stored, 10 min, ≤5 attempts, single use, bound to the browser session, 60 s resend cooldown, durable rate limits). The response is identical whether or not the ID/email matched (decoy challenge, no mail sent); the OTP email is sent after the response so latency matches too.
+* Landing autofill: the opt-in “Ingat di perangkat ini” stores **only the canonical ID** in `localStorage`; a valid server session can also prefill. Neither authenticates, and neither auto-submits. “Hapus histori perangkat” / “Keluar” revoke the session and clear the hint.
+
+**Logging.** `POST /api/tracker/logs` derives the journey from the session (never from the client), locks the journey row, recomputes everything server-side, and writes the log + new position + version in one transaction. Same key+payload → replay; changed payload → 409; stale `expectedVersion` → 409 with fresh state; same position → `NO_CHANGE`; earlier → 409; jumps > 300 ayat and pre-start entries need explicit confirmation flags. Completion happens exactly at An-Nas 6 (`completedAt` set once). Voice never writes: it only fills the editable fields.
+
+**Voice.** Browser `SpeechRecognition` (`id-ID`, single utterance, 10 s timeout, started only by a click, aborted on unmount). Browsers may send audio to their own speech service; nothing reaches or is stored by Khatamku. Manual input always works. Supported browsers vary (Chrome/Edge/Safari expose it; Firefox generally does not).
+
+### Known deviations / assumptions (v2)
+
+* **OTP secret:** the PRD lists `OTP_HMAC_SECRET`; codes are HMAC’d with `SESSION_SECRET` (domain-separated) to avoid another secret. OTP mail is sent inline (via `after()`), not queued, so no encrypted OTP outbox is needed. Failure to send an OTP is deliberately invisible to the caller (anti-enumeration); users can request a new code.
+* **Metadata source:** verse counts were transcribed to match the Tanzil/Hafs convention and are verified by tests (114 consecutive IDs, known per-surah counts, sum 6,236, PRD fixtures). `tanzil.net` was not fetched during build (no network) — re-verify against the official file and confirm its CC-BY attribution before launch. Arabic surah names are omitted (optional in the PRD).
+* **Dev OTP:** with `EMAIL_PROVIDER=dev` the OTP is written to `.dev-emails/` (marked NOT SENT) so you can sign in locally. In a production build it is redacted unless the **test-only** `DEV_EMAIL_ALLOW_SECRETS=1` is set (used by the e2e suite).
+* “Perkiraan selesai” (forecast) follows the PRD’s planning assumption (quota met each day); it is not a prediction.
+
+### v2 verification status
+
+Run on this branch (see “Tests” for commands): typecheck, lint, 81 unit tests, 41 integration tests (real PostgreSQL), 36 Playwright tests, production build — all passing at the time of writing.
+
+**Not verified / blocked (needs you):**
+1. **Real OTP + ID email delivery** to an authorized inbox with a verified sender domain (only the Resend adapter path was smoke-tested earlier with the shared test sender).
+2. **Real microphone** on supported devices/browsers. Automated tests inject a fake `SpeechRecognition`; they prove the parser/adapter/fallbacks, **not** real speech recognition accuracy. Test on at least Chrome Android and Safari iOS before release and record the results.
+3. Metadata re-verification against the official Tanzil file, retention/deletion policy, real footer URLs (unchanged from v1).
 
 ## Architecture notes
 

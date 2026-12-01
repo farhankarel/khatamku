@@ -17,6 +17,9 @@ export interface KhatamEmailData {
   khatamId: string;
   plan: Pick<PlanResult, "startDate" | "targetDate" | "versesPerDay" | "durationDays">;
   homeUrl?: string;
+  /** Position text, e.g. "Al-Baqarah 100", or null for "Mulai dari awal". */
+  baselineLabel?: string | null;
+  initialRemaining?: number;
 }
 
 export function renderKhatamEmail(d: KhatamEmailData): { subject: string; html: string; text: string } {
@@ -35,14 +38,17 @@ Target khatam: ${target}
 Target harian: ${d.plan.versesPerDay} ayat/hari
 Estimasi selesai: ${d.plan.durationDays} hari
 
-Simpan email dan Khatam ID ini agar kamu dapat menggunakannya saat fitur tracking tersedia.
+Bacaan awal: ${d.baselineLabel ?? "Mulai dari awal"}
+Sisa bacaan saat rencana dibuat: ${(d.initialRemaining ?? 6236).toLocaleString("id-ID")} ayat
+
+Simpan email dan Khatam ID ini. Buka ${d.homeUrl ?? "situs Khatamku"} dan masukkan Khatam ID untuk melanjutkan tracking. Perangkat baru memerlukan verifikasi email.
 
 Konsistensi lebih penting daripada banyak di awal.
 Sedikit demi sedikit, insyaAllah sampai khatam.
 
 Khatamku
 Khatam Qur’an adalah perjalanan, bukan perlombaan.
-${d.homeUrl ? d.homeUrl + "\n" : ""}
+
 Jika kamu tidak membuat rencana ini, kamu dapat mengabaikan email ini.
 `;
 
@@ -62,7 +68,8 @@ Jika kamu tidak membuat rencana ini, kamu dapat mengabaikan email ini.
 <table role="presentation" width="100%" style="border-collapse:collapse;margin-bottom:20px">
 ${row("Tanggal mulai", start)}${row("Target khatam", target)}${row("Target harian", `${d.plan.versesPerDay} ayat/hari`)}${row("Estimasi selesai", `${d.plan.durationDays} hari`)}
 </table>
-<p style="margin:0 0 16px;font-size:14px;line-height:1.5">Simpan email dan Khatam ID ini agar kamu dapat menggunakannya saat fitur tracking tersedia.</p>
+<p style="margin:0 0 6px;font-size:14px;line-height:1.5"><strong>Bacaan awal:</strong> ${escapeHtml(d.baselineLabel ?? "Mulai dari awal")}<br><strong>Sisa bacaan saat rencana dibuat:</strong> ${(d.initialRemaining ?? 6236).toLocaleString("id-ID")} ayat</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.5">Simpan email dan Khatam ID ini. Buka ${d.homeUrl ? `<a href="${escapeHtml(d.homeUrl)}" style="color:#28743A">${escapeHtml(d.homeUrl)}</a>` : "situs Khatamku"} dan masukkan Khatam ID untuk melanjutkan tracking. Perangkat baru memerlukan verifikasi email.</p>
 <p style="margin:0;font-size:14px;line-height:1.5;color:#28743A"><strong>Konsistensi lebih penting daripada banyak di awal.</strong><br>Sedikit demi sedikit, insyaAllah sampai khatam.</p>
 </div>
 <p style="margin:16px 0 0;text-align:center;font-size:13px;color:#4b5a4f"><strong>Khatamku</strong><br>Khatam Qur’an adalah perjalanan, bukan perlombaan.</p>

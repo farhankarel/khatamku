@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { Calendar, Clock, Copy, Info, BookOpen } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { SuccessBook } from "@/components/setup/Illustrations";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useSetup } from "@/components/setup/SetupProvider";
 import { formatDateId } from "@/lib/khatam/dates";
+import { formatPosition } from "@/lib/quran/position";
 import { DEV_EMAIL_COPY, EMAIL_STATUS_COPY } from "@/lib/khatam/email-copy";
 import type { ReceiptSummary } from "@/lib/khatam/types";
 
@@ -167,7 +168,7 @@ export default function SuccessStep() {
             </div>
             <p className="mt-2 flex items-start justify-center gap-2 text-left text-sm text-text-muted">
               <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-              Simpan Khatam ID agar kamu bisa mengakses perjalanan khatam kamu nanti.
+              Simpan Khatam ID agar kamu bisa mengakses perjalanan khatam kamu kapan saja.
             </p>
             <button
               type="button"
@@ -209,7 +210,10 @@ export default function SuccessStep() {
             <Cell icon={<BookOpen aria-hidden className="size-5" />} label="Target Harian" value={`${p.versesPerDay.toLocaleString("id-ID")} ayat/hari`} />
             <Cell icon={<Clock aria-hidden className="size-5" />} label="Estimasi Selesai" value={`${p.durationDays.toLocaleString("id-ID")} hari`} />
           </dl>
-          <p className="mt-2 text-center text-xs text-white/90">Mulai {formatDateId(p.startDate)}</p>
+          <p className="mt-2 text-center text-xs text-white/90">
+            Mulai {formatDateId(p.startDate)}
+            {r.baselinePosition ? ` · Bacaan awal: ${formatPosition(r.baselinePosition)} (${p.baselineVersesRead.toLocaleString("id-ID")} ayat)` : " · Mulai dari awal"}
+          </p>
         </section>
 
         <p className="mt-5 text-center text-sm text-text-soft">
@@ -218,12 +222,7 @@ export default function SuccessStep() {
       </main>
 
       <div className="mt-6 space-y-3">
-        <Button disabled aria-describedby="tracking-note">
-          Mulai Tracking
-        </Button>
-        <p id="tracking-note" className="text-center text-sm text-text-soft">
-          Fitur tracking akan tersedia pada tahap berikutnya.
-        </p>
+        <LinkButton href="/tracker">Mulai Tracking</LinkButton>
         <button
           type="button"
           onClick={() => { clearAll(); router.push("/"); }}

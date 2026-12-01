@@ -28,14 +28,18 @@ function build(
   targetDate: string,
   durationDays: number,
   versesPerDay: number,
+  baseline: number,
 ): PlanResult {
-  const projectedDays = Math.ceil(TOTAL_VERSES / versesPerDay);
-  const lastDayVerses = TOTAL_VERSES - versesPerDay * (projectedDays - 1);
+  const remaining = TOTAL_VERSES - baseline;
+  const projectedDays = Math.ceil(remaining / versesPerDay);
+  const lastDayVerses = remaining - versesPerDay * (projectedDays - 1);
   return {
     mode,
     startDate,
     targetDate,
     totalVerses: TOTAL_VERSES,
+    baselineVersesRead: baseline,
+    remainingVerses: remaining,
     durationDays,
     versesPerDay,
     lastDayVerses,
@@ -44,20 +48,26 @@ function build(
   };
 }
 
-/** DATE mode: caller must have validated dates (start <= target). */
-export function calculateDatePlan(startDate: string, targetDate: string): PlanResult {
-  const n = calendarDayDifference(targetDate, startDate) + 1;
-  if (n < 1) throw new RangeError("targetDate before startDate");
-  const versesPerDay = Math.ceil(TOTAL_VERSES / n);
-  return build("DATE", startDate, targetDate, n, versesPerDay);
+function checkBaseline(baseline: number) {
+  if (!Number.isInteger(baseline) || baseline < 0 || baseline >= TOTAL_VERSES) throw new RangeError("baseline out of range");
 }
 
-/** DAILY mode: caller must have validated 1..TOTAL_VERSES integer. */
-export function calculateDailyPlan(startDate: string, versesPerDay: number): PlanResult {
+/** DATE mode: R = total - baseline; N = inclusive days; quota = ceil(R/N). Deadline is fixed. */
+export function calculateDatePlan(startDate: string, targetDate: string, baseline = 0): PlanResult {
+  checkBaseline(baseline);
+  const n = calendarDayDifference(targetDate, startDate) + 1;
+  if (n < 1) throw new RangeError("targetDate before startDate");
+  const versesPerDay = Math.ceil((TOTAL_VERSES - baseline) / n);
+  return build("DATE", startDate, targetDate, n, versesPerDay, baseline);
+}
+
+/** DAILY mode: quota is fixed; N = ceil(R/quota); targetDate = start + N - 1. */
+export function calculateDailyPlan(startDate: string, versesPerDay: number, baseline = 0): PlanResult {
+  checkBaseline(baseline);
   if (!Number.isInteger(versesPerDay) || versesPerDay < 1 || versesPerDay > TOTAL_VERSES) {
     throw new RangeError("versesPerDay out of range");
   }
-  const n = Math.ceil(TOTAL_VERSES / versesPerDay);
+  const n = Math.ceil((TOTAL_VERSES - baseline) / versesPerDay);
   const targetDate = addCalendarDays(startDate, n - 1);
-  return build("DAILY", startDate, targetDate, n, versesPerDay);
+  return build("DAILY", startDate, targetDate, n, versesPerDay, baseline);
 }

@@ -33,7 +33,7 @@ export default function DailyStep() {
 
 function DailyForm() {
   const router = useRouter();
-  const { draft, plan, patchDraft } = useSetup();
+  const { draft, basePlan: plan, patchDraft } = useSetup();
   const restoredCustom = draft.dailySource === "custom" && draft.versesPerDay ? String(draft.versesPerDay) : "";
   const [customOpen, setCustomOpen] = useState(draft.dailySource === "custom");
   const [customText, setCustomText] = useState(restoredCustom);
@@ -70,10 +70,11 @@ function DailyForm() {
   return (
     <SetupShell
       step={2}
+      backHref="/setup"
       title={<>Berapa ayat yang ingin kamu baca setiap <span className="text-brand">hari</span>?</>}
       action={
-        <Button disabled={!plan} onClick={() => router.push("/setup/identity")}>
-          Mulai Perjalanan Khatam
+        <Button disabled={!plan} onClick={() => router.push("/setup/resume")}>
+          Lanjutkan
         </Button>
       }
     >

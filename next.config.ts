@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@prisma/client"],
   async headers() {
     return [
+      // Private, authorized data: never cache pages or API responses.
+      { source: "/tracker/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      { source: "/tracker", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       {
         source: "/:path*",
         headers: [

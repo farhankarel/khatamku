@@ -2,6 +2,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Motif } from "@/components/brand/Motif";
 import { InstagramIcon, XIcon, YoutubeIcon } from "@/components/brand/SocialIcons";
 import { LinkButton } from "@/components/ui/Button";
+import { TrackerEntry } from "@/components/landing/TrackerEntry";
 
 export default function Landing() {
   return (
@@ -16,6 +17,7 @@ export default function Landing() {
             <LinkButton href="/setup" className="mt-8 sm:max-w-sm">
               Atur Target Khatam
             </LinkButton>
+            <TrackerEntry />
           </div>
           <Motif className="-mx-4 h-[clamp(34rem,150vw,50rem)] sm:-mx-8 lg:mx-0 lg:h-[min(44rem,90dvh)] lg:self-stretch" />
         </section>
